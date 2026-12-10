@@ -618,7 +618,7 @@ def extended_findings_md(m: Dict[str, str]) -> str:
             f'{m["mech_signflip_int8_att"]} between an honest and an attacker update.')
     if "sa_ipm30_multikrum_rej_f32" in m:
         out.append(
-            f'- **ALIE and IPM at their published strengths (5 seeds):** Multi-Krum rejected {m["sa_alie30_multikrum_rej_f32"]}% (Float32) and {m["sa_alie30_multikrum_rej_int8"]}% (INT8) of ALIE and '
+            f'- **ALIE and IPM at their base strengths (5 seeds):** Multi-Krum rejected {m["sa_alie30_multikrum_rej_f32"]}% (Float32) and {m["sa_alie30_multikrum_rej_int8"]}% (INT8) of ALIE and '
             f'{m["sa_ipm30_multikrum_rej_f32"]}% and {m["sa_ipm30_multikrum_rej_int8"]}% of IPM updates at 30%. Under 30% IPM it ends at '
             f'{m["sa_ipm30_multikrum_int8"]}% (INT8), below FedAvg at {m["sa_ipm30_fedavg_int8"]}%.')
     if "ca_alie30_multikrum_f32" in m:

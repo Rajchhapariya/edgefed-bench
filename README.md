@@ -31,7 +31,7 @@ Quantizing updates to INT8 helps with the first problem, but it adds rounding er
 - **Seeds 10 to 19 alone (run after the analysis plan was fixed):** INT8 is lower for coordinate median in 7 of 7 settings and for trimmed mean in 7 of 7. With 10 seeds and Holm over 21 tests, 0 are significant on their own.
 - **Robust rules with no attackers:** told f = 6 instead of 0, Multi-Krum changes by -1.59 points and trimmed mean by -0.53 (Float32, paired by seed). INT8 minus Float32 for trimmed mean is -0.016, -0.055 and -0.083 points at f = 2, 4 and 6; for Multi-Krum it is +0.009, +0.029 and +0.011.
 - **Mechanism (Multi-Krum, 20% sign-flip):** the INT8 error of an honest update has L2 norm 0.074, against 1.28 between two honest updates and 2.78 between an honest and an attacker update.
-- **ALIE and IPM at their published strengths (5 seeds):** Multi-Krum rejected 0.0% (Float32) and 0.0% (INT8) of ALIE and 0.0% and 0.0% of IPM updates at 30%. Under 30% IPM it ends at 80.16% (INT8), below FedAvg at 84.42%.
+- **ALIE and IPM at their base strengths (5 seeds):** Multi-Krum rejected 0.0% (Float32) and 0.0% (INT8) of ALIE and 0.0% and 0.0% of IPM updates at 30%. Under 30% IPM it ends at 80.16% (INT8), below FedAvg at 84.42%.
 - **ALIE and IPM at calibrated strengths (10 seeds, Float32):** at 30% ALIE (z x 8) FedAvg ends at 11.57% and Multi-Krum at 84.82% (rejection 100.0%). At 20% IPM (epsilon 4) FedAvg ends at 10.16%, Multi-Krum at 82.34%, coordinate median at 79.65% and trimmed mean at 79.46%. INT8 is lower for coordinate median in 4 of 4 attacks.
 - **Sample-weighted FedAvg (Float32):** without attackers it ends +0.29 points above unweighted FedAvg (p = <0.001). Under attack it is no defence: at 30% sign-flip it ends at 11.77%.
 - **Strong label skew (alpha 0.1):** in clean runs, coordinate median with INT8 ends at 70.53%; INT8 minus Float32 is -3.12 points (5 seeds, p = 0.063, the smallest p possible with that many seeds).
@@ -168,7 +168,7 @@ Multi-Krum, 20% attackers, alpha 0.5, MLP. Mean L2 distances per round, averaged
 
 <p align="center"><img src="results/figures/fig3_mechanism_distances.png" alt="Distances between updates" width="70%" /></p>
 
-### 3.9. ALIE and IPM at Their Published Strengths
+### 3.9. ALIE and IPM at Their Base Strengths
 Final test accuracy, mean +- standard deviation over seeds 0 to 4. ALIE uses the z of Baruch et al. (2019), arXiv version 1, IPM uses epsilon 0.1. Diff is INT8 minus Float32, paired by seed; p is the exact permutation p-value.
 
 | Aggregator | Attack | Float32 | INT8 | Diff | p | Multi-Krum rejection % (Float32 / INT8) |

@@ -775,7 +775,7 @@ SECTIONS = [
     ("table_mechanism", "3.8. Why INT8 Does Not Hide Attackers: Distances Between Updates",
      "Multi-Krum, 20% attackers, alpha 0.5, MLP. Mean L2 distances per round, averaged over rounds and "
      "seeds. Codec error is the L2 norm of an honest update's compression error (0 for Float32)."),
-    ("table_strong", "3.9. ALIE and IPM at Their Published Strengths",
+    ("table_strong", "3.9. ALIE and IPM at Their Base Strengths",
      "Final test accuracy, mean +- standard deviation over seeds 0 to 4. ALIE uses the z of Baruch et "
      "al. (2019), arXiv version 1, IPM uses epsilon 0.1. Diff is INT8 minus Float32, paired by seed; p is the exact "
      "permutation p-value."),

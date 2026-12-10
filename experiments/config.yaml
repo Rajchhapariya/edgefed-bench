@@ -148,7 +148,7 @@ extensions:
     precisions: ["Float32", "INT8"]
     seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
 
-  # ALIE and IPM at several strengths against FedAvg only. With the published
+  # ALIE and IPM at several strengths against FedAvg only. With the base
   # strengths (z_scale 1, epsilon 0.1) FedAvg loses at most 0.9 points, so those runs
   # cannot show whether a defence helps.
   # Selection rule, fixed before running: for each attack and attacker share, use the

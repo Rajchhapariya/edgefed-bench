@@ -33,6 +33,7 @@ Work on branch `fix/simulation-study-audit`, based on commit 8bc3565, after a se
 | experiments/run_grid.py | Gaussian attacks refuse 100 or more rounds, where the noise seed would repeat across seeds. No stored Gaussian run is longer than 50 rounds. |
 | engine/adversary.py, README.md | The ALIE text names the arXiv version 1 formula. |
 | tests/test_review_fixes.py | New tests for the changes above. |
+| README.md, experiments/extended_analysis.py, experiments/make_report_assets.py, experiments/config.yaml | "Published strengths" for ALIE and IPM is now "base strengths". Baruch et al.'s own experiments use z = 1.5, not the z of their Algorithm 3, so the old name overstated the match. Labels only; no number changes. |
 
 The work below was done on branch `fix/audit-bugs`, based on commit e516f09. The first two rounds were committed as 0f4a9f4, the third as 556f60e and the fourth as c2914fb. The branch was merged into `main` through pull request #1 (merge commit 9cea81f). Later fixes went straight to `main`.
 
