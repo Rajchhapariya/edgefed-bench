@@ -1,4 +1,4 @@
-"""Regression tests for the fixes made after the audit (docs/AUDIT_2026-11-19.md).
+"""Regression tests for the fixes made after the November 2026 audit.
 
 - Config hashes of the stored grid stay the same, but a change of lr, batch size
   or momentum gives a new hash.

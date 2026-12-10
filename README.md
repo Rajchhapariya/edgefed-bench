@@ -552,26 +552,33 @@ con.close()
 
 ---
 
-## 8. Selected References
+## 8. References
 
-`docs/RELATED_WORK.md` positions this work against prior studies, with every citation checked against its publisher or arXiv listing.
+The works cited in this README and in the report, checked against each paper and its publisher or arXiv listing.
 
-1. **Blanchard, P., El Mhamdi, E. M., Guerraoui, R., & Stainer, J. (2017).** Machine learning with adversaries: Byzantine tolerant gradient descent. _Advances in Neural Information Processing Systems (NeurIPS 2017)_, 30.
-2. **McMahan, B., Moore, E., Ramage, D., Hampson, S., & y Arcas, B. A. (2017).** Communication-efficient learning of deep networks from decentralized data. _Artificial Intelligence and Statistics (AISTATS 2017)_, 1273-1282.
-3. **Konečný, J., McMahan, H. B., Yu, F. X., Richtárik, P., Suresh, A. T., & Bacon, D. (2016).** Federated learning: Strategies for improving communication efficiency. _arXiv preprint arXiv:1610.05492_.
-4. **Bernstein, J., Wang, Y. X., Azizzadenesheli, K., & Anandkumar, A. (2018).** signSGD: Compressed optimisation for non-convex problems. _International Conference on Machine Learning (ICML 2018)_, 560-569.
-5. **Raasveldt, M., & Mühleisen, H. (2019).** DuckDB: an embeddable analytical database. _Proceedings of the 2019 International Conference on Management of Data (SIGMOD 2019)_, 1981-1984.
-6. **Yin, D., Chen, Y., Kannan, R., & Bartlett, P. (2018).** Byzantine-robust distributed learning: Towards optimal statistical rates. _ICML 2018_, PMLR 80:5650-5659.
-7. **Baruch, M., Baruch, G., & Goldberg, Y. (2019).** A little is enough: Circumventing defenses for distributed learning. _NeurIPS 2019_.
-8. **Xie, C., Koyejo, O., & Gupta, I. (2019).** Fall of empires: Breaking Byzantine-tolerant SGD by inner product manipulation. _UAI 2019_, PMLR 115:261-270.
+1. **Blanchard, P., El Mhamdi, E. M., Guerraoui, R., & Stainer, J. (2017).** Machine learning with adversaries: Byzantine tolerant gradient descent. _Advances in Neural Information Processing Systems 30 (NIPS 2017)_.
+2. **McMahan, H. B., Moore, E., Ramage, D., Hampson, S., & Agüera y Arcas, B. (2017).** Communication-efficient learning of deep networks from decentralized data. _AISTATS 2017_, PMLR 54:1273–1282.
+3. **Konečný, J., McMahan, H. B., Yu, F. X., Richtárik, P., Suresh, A. T., & Bacon, D. (2016).** Federated learning: Strategies for improving communication efficiency. _arXiv:1610.05492_.
+4. **Bernstein, J., Wang, Y.-X., Azizzadenesheli, K., & Anandkumar, A. (2018).** signSGD: Compressed optimisation for non-convex problems. _ICML 2018_, PMLR 80:560–569.
+5. **Raasveldt, M., & Mühleisen, H. (2019).** DuckDB: An embeddable analytical database. _SIGMOD 2019_, 1981–1984. DOI 10.1145/3299869.3320212.
+6. **Yin, D., Chen, Y., Ramchandran, K., & Bartlett, P. (2018).** Byzantine-robust distributed learning: Towards optimal statistical rates. _ICML 2018_, PMLR 80:5650–5659.
+7. **Baruch, M., Baruch, G., & Goldberg, Y. (2019).** A little is enough: Circumventing defenses for distributed learning. _Advances in Neural Information Processing Systems 32 (NeurIPS 2019)_. First version: arXiv:1902.06156v1.
+8. **Xie, C., Koyejo, O., & Gupta, I. (2019).** Fall of empires: Breaking Byzantine-tolerant SGD by inner product manipulation. _UAI 2019_, PMLR 115:261–270.
 9. **Karimireddy, S. P., He, L., & Jaggi, M. (2022).** Byzantine-robust learning on heterogeneous datasets via bucketing. _ICLR 2022_.
-10. **Alistarh, D., Grubic, D., Li, J., Tomioka, R., & Vojnovic, M. (2017).** QSGD: Communication-efficient SGD via gradient quantization and encoding. _NIPS 2017_, 1709-1720.
+10. **Alistarh, D., Grubic, D., Li, J. Z., Tomioka, R., & Vojnovic, M. (2017).** QSGD: Communication-efficient SGD via gradient quantization and encoding. _Advances in Neural Information Processing Systems 30 (NIPS 2017)_.
 11. **Bernstein, J., Zhao, J., Azizzadenesheli, K., & Anandkumar, A. (2019).** signSGD with majority vote is communication efficient and fault tolerant. _ICLR 2019_.
-12. **Karimireddy, S. P., Rebjock, Q., Stich, S. U., & Jaggi, M. (2019).** Error feedback fixes SignSGD and other gradient compression schemes. _ICML 2019_.
-13. **Ghosh, A., Maity, R. K., Kadhe, S., Mazumdar, A., & Ramchandran, K. (2021).** Communication-efficient and Byzantine-robust distributed learning with error feedback. _IEEE Journal on Selected Areas in Information Theory_, 2(3).
-14. **Zhu, H., & Ling, Q. (2023).** Byzantine-robust distributed learning with compression. _IEEE Transactions on Signal and Information Processing over Networks_. DOI 10.1109/TSIPN.2023.3265892.
+12. **Karimireddy, S. P., Rebjock, Q., Stich, S. U., & Jaggi, M. (2019).** Error feedback fixes SignSGD and other gradient compression schemes. _ICML 2019_, PMLR 97:3252–3261.
+13. **Ghosh, A., Maity, R. K., Kadhe, S., Mazumdar, A., & Ramchandran, K. (2021).** Communication-efficient and Byzantine-robust distributed learning with error feedback. _IEEE Journal on Selected Areas in Information Theory_, 2(3), 942–953. DOI 10.1109/JSAIT.2021.3105076.
+14. **Zhu, H., & Ling, Q. (2023).** Byzantine-robust distributed learning with compression. _IEEE Transactions on Signal and Information Processing over Networks_, 9, 280–294. DOI 10.1109/TSIPN.2023.3265892.
 15. **Hsu, T.-M. H., Qi, H., & Brown, M. (2019).** Measuring the effects of non-identical data distribution for federated visual classification. _arXiv:1909.06335_.
 16. **Xiao, H., Rasul, K., & Vollgraf, R. (2017).** Fashion-MNIST: A novel image dataset for benchmarking machine learning algorithms. _arXiv:1708.07747_.
 17. **Krizhevsky, A. (2009).** Learning multiple layers of features from tiny images. Technical report, University of Toronto.
+18. **Pandu, R., Munirathnam, L., Muralidhar, M., Raghunath Kumar Babu, D., Ilagure, Z., & Yogarayan, S. (2026).** Quantization-aware federated learning for resource-constrained IoT intrusion detection: Accuracy, communication and robustness trade-offs. _Future Internet_, 18(11), 638. DOI 10.3390/fi18110638.
+19. **So, J., Güler, B., & Avestimehr, A. S. (2021).** Byzantine-resilient secure federated learning. _IEEE Journal on Selected Areas in Communications_, 39(7), 2168–2181. DOI 10.1109/JSAC.2020.3041404.
+20. **Ben-Itzhak, Y., Möllering, H., Pinkas, B., Schneider, T., Suresh, A., Tkachenko, O., Vargaftik, S., Weinert, C., Yalame, H., & Yanai, A. (2024).** ScionFL: Efficient and robust secure quantized aggregation. _IEEE SaTML 2024_, 490–511. DOI 10.1109/SaTML59370.2024.00031.
+21. **Allouah, Y., Farhadkhani, S., Guerraoui, R., Gupta, N., Pinot, R., & Stephan, J. (2023).** Fixing by mixing: A recipe for optimal Byzantine ML under heterogeneity. _AISTATS 2023_, PMLR 206:1232–1300.
+22. **Gorbunov, E., Horváth, S., Richtárik, P., & Gidel, G. (2023).** Variance reduction is an antidote to Byzantines: Better rates, weaker assumptions and communication compression as a cherry on the top. _ICLR 2023_.
+23. **Rammal, A., Gruntkowska, K., Fedin, N., Gorbunov, E., & Richtárik, P. (2024).** Communication compression for Byzantine robust learning: New efficient algorithms and improved rates. _AISTATS 2024_, PMLR 238:1207–1215.
+24. **Li, S., Ngai, E. C.-H., Ye, F., Ju, L., Zhang, T., & Voigt, T. (2024).** Blades: A unified benchmark suite for Byzantine attacks and defenses in federated learning. _IEEE/ACM IoTDI 2024_, 158–169. DOI 10.1109/IOTDI61053.2024.00018.
 
 License: MIT

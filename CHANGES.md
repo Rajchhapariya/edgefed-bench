@@ -34,6 +34,9 @@ Work on branch `fix/simulation-study-audit`, based on commit 8bc3565, after a se
 | engine/adversary.py, README.md | The ALIE text names the arXiv version 1 formula. |
 | tests/test_review_fixes.py | New tests for the changes above. |
 | README.md, experiments/extended_analysis.py, experiments/make_report_assets.py, experiments/config.yaml | "Published strengths" for ALIE and IPM is now "base strengths". Baruch et al.'s own experiments use z = 1.5, not the z of their Algorithm 3, so the old name overstated the match. Labels only; no number changes. |
+| ROADMAP.md, docs/ | Removed. The roadmap and the November audit described an older state of the study (10 seeds, 3 CIFAR-10 seeds), the report notes describe a report that is not in the repository, and docs/RELATED_WORK.md repeated the reference list with one author name wrong. |
+| README.md | The reference list is replaced by the checked list used in the report: 24 works, with author names corrected (McMahan, Yin, Alistarh) and venue details added. |
+| tests/test_audit_fixes.py | The docstring no longer points to the removed audit file. |
 
 The work below was done on branch `fix/audit-bugs`, based on commit e516f09. The first two rounds were committed as 0f4a9f4, the third as 556f60e and the fourth as c2914fb. The branch was merged into `main` through pull request #1 (merge commit 9cea81f). Later fixes went straight to `main`.
 
