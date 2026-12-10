@@ -203,7 +203,7 @@ class TestSecondDataset(unittest.TestCase):
     def test_18_new_experiments_and_hashes(self):
         from experiments.run_grid import all_configurations
         cfgs = all_configurations(Path("experiments/config.yaml"))
-        self.assertEqual(len(cfgs["cifar10"]), 72)
+        self.assertEqual(len(cfgs["cifar10"]), 240)  # 24 settings x 10 seeds
         self.assertEqual(len(cfgs["tuned"]), 120)
         self.assertTrue(all(r["dataset"] == "cifar10" and r["model"] == "cnn_cifar" for r in cfgs["cifar10"]))
         self.assertTrue(all(r["batch_size"] == 64 for r in cfgs["tuned"]))

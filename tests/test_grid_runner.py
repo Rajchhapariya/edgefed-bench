@@ -37,15 +37,15 @@ class TestGridRunner(unittest.TestCase):
         cls.store.close()
 
     def test_01_grid_generation_counts(self):
-        """Verify the grid has 56 runs per seed and wrong-f has 8 per seed (10 seeds)."""
+        """Verify the grid has 56 runs per seed and wrong-f has 8 per seed (20 seeds)."""
         grid_runs, wrong_f_runs = generate_grid_configurations(self.config_path)
-        self.assertEqual(len(grid_runs), 560)
-        self.assertEqual(len(wrong_f_runs), 80)
+        self.assertEqual(len(grid_runs), 1120)
+        self.assertEqual(len(wrong_f_runs), 160)
 
         clean_runs = [r for r in grid_runs if r["attack"] == "none"]
         attacked_runs = [r for r in grid_runs if r["attack"] != "none"]
-        self.assertEqual(len(clean_runs), 80)
-        self.assertEqual(len(attacked_runs), 480)
+        self.assertEqual(len(clean_runs), 160)
+        self.assertEqual(len(attacked_runs), 960)
 
     def test_02_config_hash_determinism(self):
         """Verify compute_config_hash yields exact same hash across independent calls."""

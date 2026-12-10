@@ -1,7 +1,17 @@
 # EdgeFed-Bench experiment configuration.
 # Seeds 0-4 of the grid and wrong-f experiment were the first run; seeds 5-9 were
-# added later for tighter confidence intervals. Runs are keyed by a config hash, so
-# extending a seed list only runs the new seeds.
+# added later for tighter confidence intervals, and seeds 10-19 in December 2026.
+# Runs are keyed by a config hash, so extending a seed list only runs the new seeds.
+#
+# Analysis plan, fixed on 2026-12-09 before seeds 10-19 and the experiments below
+# clean_assumed_f were run:
+# - Primary comparison: INT8 minus Float32 final accuracy, paired by seed, main grid,
+#   seeds 0-19, for the three robust aggregators (21 settings).
+# - Significance: exact two-sided sign-flip permutation test, Holm correction over all
+#   21 robust-aggregator settings as one family, alpha 0.05.
+# - Equivalence: the paired 95% CI lies within +-0.5 accuracy points (margin chosen in
+#   November after seeing seeds 0-4; seeds 5-19 had not been seen at that time).
+# - All runs use 2 PyTorch threads.
 
 grid:
   aggregators:
@@ -20,7 +30,7 @@ grid:
   precisions:
     - Float32
     - INT8
-  seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
   num_rounds: 50
   num_clients: 20
   dirichlet_alpha: 0.5
@@ -40,7 +50,7 @@ wrong_f_experiment:
     - 6
     - 8
   precision: INT8
-  seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
   num_rounds: 50
   num_clients: 20
   dirichlet_alpha: 0.5
@@ -112,7 +122,7 @@ extensions:
   cifar10:
     model: cnn_cifar
     num_rounds: 50
-    seeds: [0, 1, 2]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     aggregators: ["FedAvg", "Multi-Krum", "Coordinate median", "Trimmed mean"]
     scenarios: [["none", 0.0], ["sign-flip", 0.2], ["ALIE", 0.2]]
     precisions: ["Float32", "INT8"]
@@ -126,3 +136,42 @@ extensions:
     aggregators: ["FedAvg", "Multi-Krum", "Coordinate median", "Trimmed mean"]
     scenarios: [["none", 0.0], ["sign-flip", 0.2], ["ALIE", 0.2]]
     precisions: ["Float32", "INT8"]
+
+  # No attackers, but the defences are told f = 2, 4 or 6. Measures what a defence
+  # costs when nobody attacks (the grid's clean runs use f = 0, where Multi-Krum and
+  # trimmed mean reduce to the plain mean).
+  clean_assumed_f:
+    aggregators: ["Multi-Krum", "Trimmed mean"]
+    assumed_f_values: [2, 4, 6]
+    precisions: ["Float32", "INT8"]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+  # ALIE and IPM at several strengths against FedAvg only. With the published
+  # strengths (z_scale 1, epsilon 0.1) FedAvg loses at most 0.9 points, so those runs
+  # cannot show whether a defence helps.
+  # Selection rule, fixed before running: for each attack and attacker share, use the
+  # smallest strength whose mean FedAvg Float32 final accuracy over seeds 0-4 is at least
+  # 10 points below clean FedAvg Float32 over the same seeds. If no strength reaches
+  # that, use the largest. The chosen strengths go into calibrated_attacks below.
+  attack_calibration:
+    aggregators: ["FedAvg"]
+    attacker_shares: [0.2, 0.3]
+    alie_z_scales: [1, 2, 4, 8]
+    ipm_epsilons: [0.1, 0.5, 1, 2, 4, 8]
+    precisions: ["Float32"]
+    seeds: [0, 1, 2, 3, 4]
+
+  # Filled in from attack_calibration by the rule above: [attack, share, strength].
+  calibrated_attacks:
+    aggregators: ["FedAvg", "Multi-Krum", "Coordinate median", "Trimmed mean"]
+    precisions: ["Float32", "INT8"]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    scenarios: [["ALIE", 0.2, 8], ["ALIE", 0.3, 8], ["IPM", 0.2, 4], ["IPM", 0.3, 2]]
+
+  # FedAvg weighted by client sample count (McMahan et al., 2017). Every other FedAvg
+  # run in this file is the unweighted mean.
+  weighted_fedavg:
+    scenarios: [["none", 0.0], ["sign-flip", 0.1], ["sign-flip", 0.2], ["sign-flip", 0.3],
+                ["Gaussian", 0.1], ["Gaussian", 0.2], ["Gaussian", 0.3]]
+    precisions: ["Float32", "INT8"]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]

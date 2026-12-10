@@ -5,7 +5,7 @@ accuracy for the same aggregator, attack and seed). We report:
 
 - the mean difference and a 95% t confidence interval;
 - an exact two-sided sign-flip permutation p-value, which does not assume normal
-  differences (with 10 seeds there are 2^10 = 1,024 sign patterns);
+  differences (with 20 seeds there are 2^20 = 1,048,576 sign patterns);
 - Holm-adjusted p-values across a family of comparisons.
 
 Only NumPy and the standard library are used, so no SciPy dependency is added. The t
@@ -14,7 +14,6 @@ quantile is found by bisection on a numerically integrated t density.
 
 from __future__ import annotations
 
-import itertools
 import math
 from typing import Dict, List, Sequence
 
@@ -66,12 +65,12 @@ def paired_comparison(a: Sequence[float], b: Sequence[float]) -> Dict[str, float
     half = t_ppf(0.975, n - 1) * sd / math.sqrt(n)
 
     # Exact permutation test: under no difference, every sign pattern is equally likely.
+    # All 2^n signed sums are built by doubling, which is exact and fast up to n of about 24.
     observed = abs(d.sum())
-    abs_d = np.abs(d)
-    hits = 0
-    for signs in itertools.product((1.0, -1.0), repeat=n):
-        if abs(float(np.dot(signs, abs_d))) >= observed - 1e-12:
-            hits += 1
+    sums = np.zeros(1)
+    for v in np.abs(d):
+        sums = np.concatenate((sums + v, sums - v))
+    hits = int(np.count_nonzero(np.abs(sums) >= observed - 1e-9))
     return {
         "n": n,
         "mean_diff": mean,

@@ -288,7 +288,7 @@ def build_table_2_precision_comparison(con: duckdb.DuckDBPyConnection) -> Tuple[
 
     aggregators = ["FedAvg", "Multi-Krum", "Coordinate median", "Trimmed mean"]
     md_lines = [
-        "| Aggregator | Float32 Acc | INT8 Acc | Acc Delta | Float32 Uplink (KB) | INT8 Uplink (KB) | Bandwidth Cut |",
+        "| Aggregator | Float32 Acc | INT8 Acc | Acc Delta | Float32 Uplink (KiB) | INT8 Uplink (KiB) | Bandwidth Cut |",
         "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
     typ_rows = [
@@ -311,10 +311,10 @@ def build_table_2_precision_comparison(con: duckdb.DuckDBPyConnection) -> Tuple[
         cut_pct = (1.0 - (kb_int8 / kb_f32)) * 100.0
 
         md_lines.append(
-            f"| {agg} | {f32_str} | {int8_str} | {delta_str} | {kb_f32:.1f} KB | {kb_int8:.1f} KB | -{cut_pct:.1f}% |"
+            f"| {agg} | {f32_str} | {int8_str} | {delta_str} | {kb_f32:.1f} KiB | {kb_int8:.1f} KiB | -{cut_pct:.1f}% |"
         )
         typ_rows.append(
-            f"  [{agg}], [{f32_str}], [{int8_str}], [{delta_str}], [{kb_f32:.1f} KB], [{kb_int8:.1f} KB], [-{cut_pct:.1f}%],"
+            f"  [{agg}], [{f32_str}], [{int8_str}], [{delta_str}], [{kb_f32:.1f} KiB], [{kb_int8:.1f} KiB], [-{cut_pct:.1f}%],"
         )
 
     typst_table = (
@@ -569,7 +569,7 @@ def write_prose_typ(path: Path, m: Dict[str, str]) -> None:
 def key_findings_md(m: Dict[str, str]) -> str:
     return f"""## 2. Key Findings (generated from the database)
 
-- **Uplink:** INT8 cuts each client update from {m["f32_kb"]} KB to {m["int8_kb"]} KB per round, a {m["savings"]}% reduction. A 50-round run with 20 clients sends {m["total_mb_int8"]} MB instead of {m["total_mb_f32"]} MB.
+- **Uplink:** INT8 cuts each client update from {m["f32_kb"]} KiB to {m["int8_kb"]} KiB per round, a {m["savings"]}% reduction. A 50-round run with 20 clients sends {m["total_mb_int8"]} MiB instead of {m["total_mb_f32"]} MiB.
 - **Accuracy with INT8:** at 20% sign-flip, Multi-Krum ends at {m["mk20"]} +- {m["mk20_sd"]}% with INT8 and {m["mk20_f32"]} +- {m["mk20_f32_sd"]}% with Float32. Plain FedAvg ends at {m["fa30"]}% at 30% sign-flip, which is chance level for 10 classes.
 - **Defences at 30% sign-flip (INT8):** Multi-Krum {m["mk30"]} +- {m["mk30_sd"]}%, trimmed mean {m["tm30"]} +- {m["tm30_sd"]}%, coordinate median {m["cm30"]} +- {m["cm30_sd"]}%.
 - **Multi-Krum attacker rejection (INT8 and Float32 pooled):** {m["rej_gauss_min"]}% in the worst Gaussian run. Under sign-flip the mean over seeds is between {m["rej_sf_min"]}% and {m["rej_sf_max"]}%, depending on attacker share, so some sign-flip updates are accepted.
@@ -582,10 +582,25 @@ def extended_findings_md(m: Dict[str, str]) -> str:
     out = []
     if "stat_n_equiv_robust" in m:
         out.append(
-            f'- **Paired tests ({m["stat_n_seeds"]} seeds):** for Multi-Krum, coordinate median and trimmed mean, '
-            f'the 95% CI of INT8 minus Float32 lies inside +-{m["stat_margin"]} accuracy points in '
-            f'{m["stat_n_equiv_robust"]} of {m["stat_n_robust"]} settings. Significant differences after Holm '
-            f'correction: {m["stat_sig_list"]}. The largest is {m["stat_max_abs_robust"]} points.')
+            f'- **Planned test ({m["stat_n_seeds"]} seeds, Holm over {m["stat_n_robust"]} robust-aggregator settings):** '
+            f'INT8 lowers coordinate median in {m["stat_coordinate_n_sig"]} of {m["stat_coordinate_n"]} settings and '
+            f'trimmed mean in {m["stat_trimmed_n_sig"]} of {m["stat_trimmed_n"]} (significant after correction); '
+            f'Multi-Krum has {m["stat_multikrum_n_sig"]}. The 95% CI lies inside +-{m["stat_margin"]} points in '
+            f'{m["stat_n_equiv_robust"]} of {m["stat_n_robust"]} settings; the exception is {m["stat_not_equiv_list"]}. '
+            f'The largest loss is {m["stat_max_abs_robust"]} points.')
+    if "late_n" in m:
+        out.append(
+            f'- **Seeds 10 to 19 alone (run after the analysis plan was fixed):** INT8 is lower for coordinate median '
+            f'in {m["late_coordinate_n_neg"]} of {m["late_coordinate_n"]} settings and for trimmed mean in '
+            f'{m["late_trimmed_n_neg"]} of {m["late_trimmed_n"]}. With {m["late_n_seeds"]} seeds and Holm over '
+            f'{m["late_n"]} tests, {m["late_n_sig_holm"]} are significant on their own.')
+    if "caf_trimmed_f6_diff" in m:
+        out.append(
+            f'- **Robust rules with no attackers:** told f = 6 instead of 0, Multi-Krum changes by {m["caf_multikrum_cost6"]} '
+            f'points and trimmed mean by {m["caf_trimmed_cost6"]} (Float32, paired by seed). INT8 minus Float32 for trimmed mean is '
+            f'{m["caf_trimmed_f2_diff"]}, {m["caf_trimmed_f4_diff"]} and {m["caf_trimmed_f6_diff"]} points at f = 2, 4 '
+            f'and 6; for Multi-Krum it is {m["caf_multikrum_f2_diff"]}, {m["caf_multikrum_f4_diff"]} and '
+            f'{m["caf_multikrum_f6_diff"]}.')
     if "mech_signflip_int8_err" in m:
         out.append(
             f'- **Mechanism (Multi-Krum, 20% sign-flip):** the INT8 error of an honest update has L2 norm '
@@ -593,9 +608,23 @@ def extended_findings_md(m: Dict[str, str]) -> str:
             f'{m["mech_signflip_int8_att"]} between an honest and an attacker update.')
     if "sa_ipm30_multikrum_rej" in m:
         out.append(
-            f'- **ALIE and IPM:** Multi-Krum rejected {m["sa_alie30_multikrum_rej"]}% of ALIE and '
+            f'- **ALIE and IPM at their published strengths (5 seeds):** Multi-Krum rejected {m["sa_alie30_multikrum_rej"]}% of ALIE and '
             f'{m["sa_ipm30_multikrum_rej"]}% of IPM updates at 30%. Under 30% IPM it ends at '
             f'{m["sa_ipm30_multikrum_int8"]}% (INT8), below FedAvg at {m["sa_ipm30_fedavg_int8"]}%.')
+    if "ca_alie30_multikrum_f32" in m:
+        out.append(
+            f'- **ALIE and IPM at calibrated strengths ({m["ca_seeds"]} seeds, Float32):** at 30% ALIE (z x '
+            f'{m["cal_alie30_strength"]}) FedAvg ends at {m["ca_alie30_fedavg_f32"]}% and Multi-Krum at '
+            f'{m["ca_alie30_multikrum_f32"]}% (rejection {m["ca_alie30_multikrum_rej"]}%). At 20% IPM (epsilon '
+            f'{m["cal_ipm20_strength"]}) FedAvg ends at {m["ca_ipm20_fedavg_f32"]}%, Multi-Krum at '
+            f'{m["ca_ipm20_multikrum_f32"]}%, coordinate median at {m["ca_ipm20_coordinate_f32"]}% and trimmed mean at '
+            f'{m["ca_ipm20_trimmed_f32"]}%. INT8 is lower for coordinate median in {m["ca_cm_n_neg"]} of '
+            f'{m["ca_cm_n"]} attacks.')
+    if "wf_none_diff" in m:
+        out.append(
+            f'- **Sample-weighted FedAvg (Float32):** without attackers it ends {m["wf_none_diff"]} points above '
+            f'unweighted FedAvg (p = {m["wf_none_p"]}). Under attack it is no defence: at 30% sign-flip it ends at '
+            f'{m["wf_signflip30_w"]}%.')
     if "al_coordinate_none_a0p1_diff" in m:
         n_al = int(m["al_coordinate_none_a0p1_n"])
         floor = ", the smallest p possible with that many seeds" \
@@ -622,10 +651,10 @@ def extended_findings_md(m: Dict[str, str]) -> str:
     if "cifar_max_abs_robust" in m:
         out.append(
             f'- **CIFAR-10 ({m["cifar_seeds"]} seeds, {m["cifar_rounds"]} rounds):** clean FedAvg reaches '
-            f'{m["cifar_fedavg_none_f32"]}% with Float32. For the robust aggregators, INT8 minus Float32 exceeds '
-            f'{m["stat_margin"]} points in {m["cifar_n_over_margin"]} of {m["cifar_n_robust"]} settings (largest '
-            f'{m["cifar_max_abs_robust"]}, {m["cifar_max_abs_case"]}) and is negative in {m["cifar_n_neg"]}. With '
-            f'{m["cifar_seeds"]} seeds the smallest possible p is {m["cifar_min_p"]}, so these differences are not tested.')
+            f'{m["cifar_fedavg_none_f32"]}% with Float32. For the robust aggregators, INT8 minus Float32 is negative in '
+            f'{m["cifar_n_neg"]} of {m["cifar_n_robust"]} settings and exceeds {m["stat_margin"]} points in '
+            f'{m["cifar_n_over_margin"]} (largest {m["cifar_max_abs_robust"]}, {m["cifar_max_abs_case"]}); '
+            f'{m["cifar_n_sig_raw"]} have p < 0.05 before correction and {m["cifar_n_sig_holm"]} after Holm.')
     return "\n".join(out) + ("\n" if out else "")
 
 

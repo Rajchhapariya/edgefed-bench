@@ -44,13 +44,16 @@ def _ms(vals: Sequence[float]) -> str:
 
 
 def _p(p: float) -> str:
-    return "<0.001" if p < 0.001 else f"{p:.3f}"
+    if p < 0.001:
+        return "<0.001"
+    # A value that would round to 0.050 gets a fourth decimal, so the side of 0.05 it is on stays visible.
+    return f"{p:.4f}" if f"{p:.3f}" == "0.050" else f"{p:.3f}"
 
 
 def _tables(name: str, header: List[str], rows: List[List[str]], widths: str) -> Tuple[str, str]:
     md = ["| " + " | ".join(header) + " |", "| " + " | ".join([":---"] * len(header)) + " |"]
     md += ["| " + " | ".join(r) + " |" for r in rows]
-    esc = lambda s: s.replace("#", "\\#").replace("$", "\\$").replace("*", "\\*")
+    esc = lambda s: s.replace("#", "\\#").replace("$", "\\$").replace("*", "\\*").replace("<", "\\<")
     typ = [
         f"#let {name} = table(",
         f"  columns: ({widths}),",
@@ -119,27 +122,26 @@ def precision_stats(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                 tests.append((agg, attack, share, f32, i8, res))
     if not tests:
         return None
-    # Holm within each aggregator: 7 settings per family. Across all 28 tests, an exact
-    # permutation test on n seeds cannot reach p below 2 / 2^n, so a single 28-test family
-    # could never reject anything with 10 seeds.
-    adj = [0.0] * len(tests)
-    for agg in AGGS:
-        idx = [i for i, t in enumerate(tests) if t[0] == agg]
-        for i, p in zip(idx, stats.holm([tests[i][5]["p_perm"] for i in idx])):
-            adj[i] = p
+    # Analysis plan fixed on 2026-12-09 (experiments/config.yaml): one Holm family over the
+    # 21 robust-aggregator settings. FedAvg is reported without correction, for reference.
+    robust_idx = [i for i, t in enumerate(tests) if t[0] != "FedAvg"]
+    adj: List[Optional[float]] = [None] * len(tests)
+    for i, p in zip(robust_idx, stats.holm([tests[i][5]["p_perm"] for i in robust_idx])):
+        adj[i] = p
     rows = []
     for (agg, attack, share, f32, i8, r), p_adj in zip(tests, adj):
         within = -EQUIV_MARGIN < r["ci_low"] and r["ci_high"] < EQUIV_MARGIN
         rows.append([agg, _scen(attack, share), str(r["n"]), f"{np.mean(list(f32.values())):.2f}",
                      f"{np.mean(list(i8.values())):.2f}", f"{r['mean_diff']:+.2f}",
-                     f"[{r['ci_low']:+.2f}, {r['ci_high']:+.2f}]", _p(r["p_perm"]), _p(p_adj),
-                     "yes" if within else "no"])
-    sig = [(t, p) for t, p in zip(tests, adj) if p < 0.05]
-    robust = [(t, p) for t, p in zip(tests, adj) if t[0] != "FedAvg"]
+                     f"[{r['ci_low']:+.2f}, {r['ci_high']:+.2f}]", _p(r["p_perm"]),
+                     _p(p_adj) if p_adj is not None else "-", "yes" if within else "no"])
+    robust = [(tests[i], adj[i]) for i in robust_idx]
+    sig = [(t, p) for t, p in robust if p < 0.05]
     n_seeds = max(t[5]["n"] for t in tests)
     m["stat_n_tests"] = str(len(tests))
     m["stat_n_seeds"] = str(n_seeds)
-    m["stat_min_p"] = f"{2 / 2 ** n_seeds:.4f}"
+    m["stat_min_p"] = f"{2 / 2 ** n_seeds:.1e}"
+    m["stat_min_p_holm"] = f"{len(robust) * 2 / 2 ** n_seeds:.1e}"
     m["stat_margin"] = f"{EQUIV_MARGIN:.1f}"
     m["stat_n_robust"] = str(len(robust))
     m["stat_n_equiv_robust"] = str(sum(
@@ -147,33 +149,48 @@ def precision_stats(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
     m["stat_not_equiv_list"] = "; ".join(
         f"{t[0]}, {_scen(t[1], t[2])}" for t, _ in robust
         if not (-EQUIV_MARGIN < t[5]["ci_low"] and t[5]["ci_high"] < EQUIV_MARGIN)) or "none"
-
-    # The margin was chosen after seeing seeds 0-4, so seeds 5-9 alone act as a confirmation.
-    confirm = []
-    for agg, attack, share, f32, i8, _ in tests:
-        if agg == "FedAvg":
-            continue
-        res = _paired({s: v for s, v in i8.items() if s >= 5}, {s: v for s, v in f32.items() if s >= 5})
-        if res:
-            confirm.append(-EQUIV_MARGIN < res["ci_low"] and res["ci_high"] < EQUIV_MARGIN)
-    if confirm:
-        m["stat_confirm_n"] = str(len(confirm))
-        m["stat_confirm_equiv"] = str(sum(confirm))
     m["stat_n_sig"] = str(len(sig))
-    m["stat_n_sig_robust"] = str(sum(1 for t, p in robust if p < 0.05))
+    m["stat_n_sig_robust"] = str(len(sig))
     m["stat_max_abs_robust"] = f"{max(abs(t[5]['mean_diff']) for t, _ in robust):.2f}"
     worst = max(robust, key=lambda tp: max(abs(tp[0][5]["ci_low"]), abs(tp[0][5]["ci_high"])))[0]
     m["stat_widest_ci_robust"] = f"{max(abs(worst[5]['ci_low']), abs(worst[5]['ci_high'])):.2f}"
     m["stat_widest_ci_case"] = f"{worst[0]}, {_scen(worst[1], worst[2])}"
-    sig_aggs = sorted({t[0] for t, _ in sig})
-    m["stat_sig_aggs"] = ", ".join(sig_aggs) or "none"
+    m["stat_sig_aggs"] = ", ".join(sorted({t[0] for t, _ in sig})) or "none"
     for agg in AGGS:
         k = agg.split()[0].lower().replace("-", "")
-        m[f"stat_{k}_n_sig"] = str(sum(1 for t, _ in sig if t[0] == agg))
-        m[f"stat_{k}_n_neg"] = str(sum(1 for t in tests if t[0] == agg and t[5]["mean_diff"] < 0))
-        m[f"stat_{k}_n"] = str(sum(1 for t in tests if t[0] == agg))
+        mine = [(t, p) for t, p in zip(tests, adj) if t[0] == agg]
+        m[f"stat_{k}_n_sig"] = str(sum(1 for _, p in mine if p is not None and p < 0.05))
+        m[f"stat_{k}_n_neg"] = str(sum(1 for t, _ in mine if t[5]["mean_diff"] < 0))
+        m[f"stat_{k}_n"] = str(len(mine))
+        diffs = [t[5]["mean_diff"] for t, _ in mine]
+        m[f"stat_{k}_min_diff"] = f"{min(diffs):+.2f}"
+        m[f"stat_{k}_max_diff"] = f"{max(diffs):+.2f}"
     m["stat_sig_list"] = "; ".join(
         f"{t[0]}, {_scen(t[1], t[2])} ({t[5]['mean_diff']:+.2f})" for t, _ in sig) or "none"
+
+    # Seeds 10-19 were run after the plan was fixed. Shown separately, as a check that the
+    # direction of each effect holds on data nobody had seen; not part of the planned test.
+    late = []
+    for agg, attack, share, f32, i8, r in tests:
+        if agg == "FedAvg":
+            continue
+        res = _paired({s_: v for s_, v in i8.items() if s_ >= 10}, {s_: v for s_, v in f32.items() if s_ >= 10})
+        if res:
+            late.append((agg, r, res))
+    if late:
+        m["late_n"] = str(len(late))
+        m["late_n_seeds"] = str(max(x[2]["n"] for x in late))
+        m["late_same_sign_sig"] = str(sum(1 for agg, r, res in late
+                                          if any(t[0] == agg and t[5] is r and p < 0.05 for t, p in robust)
+                                          and np.sign(res["mean_diff"]) == np.sign(r["mean_diff"])))
+        late_adj = stats.holm([x[2]["p_perm"] for x in late])
+        m["late_n_sig_holm"] = str(sum(1 for p in late_adj if p < 0.05))
+        m["late_min_p_holm"] = f"{len(late) * 2 / 2 ** int(m['late_n_seeds']):.3f}"
+        for agg in ROBUST:
+            k = agg.split()[0].lower().replace("-", "")
+            mine = [x for x in late if x[0] == agg]
+            m[f"late_{k}_n_neg"] = str(sum(1 for x in mine if x[2]["mean_diff"] < 0))
+            m[f"late_{k}_n"] = str(len(mine))
     return _tables("table_stats", ["Aggregator", "Setting", "n", "Float32", "INT8", "Diff",
                                    "95% CI", "p", "p (Holm)", f"Within +-{EQUIV_MARGIN:g}"], rows,
                    "1.6fr, 1.3fr, 0.4fr, 0.8fr, 0.8fr, 0.7fr, 1.4fr, 0.7fr, 0.8fr, 0.8fr")
@@ -349,7 +366,7 @@ def bit_width(data: Data, m: Dict[str, str], figure_dirs: List[Path]) -> Optiona
         for agg, color in zip(AGGS, ("#dc2626", "#2563eb", "#16a34a", "#9333ea")):
             ax.plot(x, [plot[(agg, atk, p)] for p in precs], marker="o", label=agg, color=color)
         ax.set_xticks(x)
-        ax.set_xticklabels([f"{p}\n{m['bw_kb_' + p.lower()]} KB" for p in precs], fontsize=7)
+        ax.set_xticklabels([f"{p}\n{m['bw_kb_' + p.lower()]} KiB" for p in precs], fontsize=7)
         ax.set_title(title, fontsize=9)
         ax.set_ylim(0, 90)
         ax.grid(True, linestyle="--", alpha=0.5)
@@ -361,7 +378,7 @@ def bit_width(data: Data, m: Dict[str, str], figure_dirs: List[Path]) -> Optiona
         plt.savefig(d / "fig4_bit_width.png")
         plt.savefig(d / "fig4_bit_width.pdf")
     plt.close()
-    header = ["Aggregator", "Setting"] + [f"{p} ({m['bw_kb_' + p.lower()]} KB)" for p in precs]
+    header = ["Aggregator", "Setting"] + [f"{p} ({m['bw_kb_' + p.lower()]} KiB)" for p in precs]
     return _tables("table_bits", header, rows, "1.5fr, 1.1fr, 1.2fr, 1.2fr, 1.2fr, 1.2fr")
 
 
@@ -494,7 +511,7 @@ def cifar10(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
             i8 = _seeds_acc(data, base + " AND wire_precision='INT8'")
             res = _paired(i8, f32)
             rows.append([agg, _scen(atk, share), _ms(list(f32.values())), _ms(list(i8.values())),
-                         f"{res['mean_diff']:+.2f}" if res else "n/a"])
+                         f"{res['mean_diff']:+.2f}" if res else "n/a", _p(res["p_perm"]) if res else "n/a"])
             k = _key(agg, atk)
             if i8:
                 m[f"cifar_{k}_int8"] = f"{np.mean(list(i8.values())):.2f}"
@@ -502,8 +519,10 @@ def cifar10(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                 m[f"cifar_{k}_f32"] = f"{np.mean(list(f32.values())):.2f}"
             if res:
                 m[f"cifar_{k}_diff"] = f"{res['mean_diff']:+.2f}"
+                m[f"cifar_{k}_p"] = _p(res["p_perm"])
                 if agg != "FedAvg":
-                    robust_diffs.append((abs(res["mean_diff"]), agg, _scen(atk, share), res["mean_diff"]))
+                    robust_diffs.append((abs(res["mean_diff"]), agg, _scen(atk, share), res["mean_diff"],
+                                         res["p_perm"]))
     if robust_diffs:
         top = max(robust_diffs)
         m["cifar_max_abs_robust"] = f"{top[0]:.2f}"
@@ -511,9 +530,12 @@ def cifar10(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
         m["cifar_n_robust"] = str(len(robust_diffs))
         m["cifar_n_over_margin"] = str(sum(1 for d in robust_diffs if d[0] > EQUIV_MARGIN))
         m["cifar_n_neg"] = str(sum(1 for d in robust_diffs if d[3] < 0))
-        m["cifar_min_p"] = f"{2 / 2 ** int(m['cifar_seeds']):.2f}"
-    return _tables("table_cifar", ["Aggregator", "Setting", "Float32", "INT8", "Diff"], rows,
-                   "1.6fr, 1.2fr, 1.4fr, 1.4fr, 0.8fr")
+        m["cifar_min_p"] = f"{2 / 2 ** int(m['cifar_seeds']):.3f}"
+        holm_c = stats.holm([d[4] for d in robust_diffs])
+        m["cifar_n_sig_holm"] = str(sum(1 for p_ in holm_c if p_ < 0.05))
+        m["cifar_n_sig_raw"] = str(sum(1 for d in robust_diffs if d[4] < 0.05))
+    return _tables("table_cifar", ["Aggregator", "Setting", "Float32", "INT8", "Diff", "p"], rows,
+                   "1.6fr, 1.2fr, 1.4fr, 1.4fr, 0.8fr, 0.6fr")
 
 
 def tuned(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
@@ -569,6 +591,150 @@ def tuned(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                    "1.5fr, 1.1fr, 0.9fr, 0.9fr, 1.2fr, 1.2fr, 0.7fr, 0.6fr")
 
 
+def clean_assumed_f(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
+    """Clean runs where Multi-Krum and trimmed mean are told f = 2, 4 or 6. In the main grid
+    clean runs use f = 0, which makes both rules equal to the plain mean."""
+    if not data.count("clean_assumed_f"):
+        return None
+    rows = []
+    for agg in ("Multi-Krum", "Trimmed mean"):
+        k = agg.split()[0].lower().replace("-", "")
+        for f in (0, 2, 4, 6):
+            if f == 0:
+                where = f"experiment_type='grid' AND aggregator='{agg}' AND attack='none'"
+            else:
+                where = f"experiment_type='clean_assumed_f' AND aggregator='{agg}' AND assumed_f={f}"
+            f32 = _seeds_acc(data, where + " AND wire_precision='Float32'")
+            i8 = _seeds_acc(data, where + " AND wire_precision='INT8'")
+            res = _paired(i8, f32)
+            rows.append([agg, str(f), str(len(f32)), _ms(list(f32.values())), _ms(list(i8.values())),
+                         f"{res['mean_diff']:+.3f}" if res else "n/a",
+                         f"[{res['ci_low']:+.2f}, {res['ci_high']:+.2f}]" if res else "n/a",
+                         _p(res["p_perm"]) if res else "n/a"])
+            if f32:
+                m[f"caf_{k}_f{f}_f32"] = f"{np.mean(list(f32.values())):.2f}"
+            if res:
+                m[f"caf_{k}_f{f}_diff"] = f"{res['mean_diff']:+.3f}"
+                m[f"caf_{k}_f{f}_p"] = _p(res["p_perm"])
+        base = _seeds_acc(data, f"experiment_type='grid' AND aggregator='{agg}' AND attack='none' "
+                                f"AND wire_precision='Float32'")
+        f6 = _seeds_acc(data, f"experiment_type='clean_assumed_f' AND aggregator='{agg}' AND assumed_f=6 "
+                              f"AND wire_precision='Float32'")
+        res = _paired(f6, base)
+        if res:
+            m[f"caf_{k}_cost6"] = f"{res['mean_diff']:+.2f}"
+    m["caf_seeds"] = str(data.con.execute(
+        "SELECT count(DISTINCT seed) FROM runs WHERE experiment_type='clean_assumed_f'").fetchone()[0])
+    return _tables("table_assumed_f", ["Aggregator", "Assumed f", "n", "Float32", "INT8", "Diff",
+                                       "95% CI", "p"], rows,
+                   "1.4fr, 0.8fr, 0.4fr, 1.2fr, 1.2fr, 0.8fr, 1.3fr, 0.6fr")
+
+
+def attack_calibration(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
+    """FedAvg, Float32, seeds 0-4: final accuracy at each ALIE and IPM strength."""
+    if not data.count("attack_calibration"):
+        return None
+    clean = data.con.execute(
+        "SELECT avg(final_accuracy) FROM runs WHERE experiment_type='grid' AND aggregator='FedAvg' "
+        "AND attack='none' AND wire_precision='Float32' AND seed BETWEEN 0 AND 4").fetchone()[0]
+    m["cal_clean"], m["cal_threshold"] = f"{clean:.2f}", f"{clean - 10:.2f}"
+    res = data.con.execute("""
+        SELECT attack, attacker_share,
+               CASE WHEN attack = 'ALIE' THEN alie_z_scale ELSE ipm_epsilon END AS strength,
+               avg(final_accuracy), count(*)
+        FROM runs WHERE experiment_type='attack_calibration' GROUP BY ALL ORDER BY 1, 2, 3""").fetchall()
+    chosen = {(a, round(sh, 2)): v for a, sh, v in data.con.execute("""
+        SELECT DISTINCT attack, attacker_share,
+               CASE WHEN attack = 'ALIE' THEN alie_z_scale ELSE ipm_epsilon END
+        FROM runs WHERE experiment_type='calibrated_attacks'""").fetchall()}
+    rows = []
+    for atk, share, strength, mean, n in res:
+        pick = chosen.get((atk, round(share, 2))) == strength
+        label = f"z x {strength:g}" if atk == "ALIE" else f"eps {strength:g}"
+        rows.append([atk, f"{int(round(share * 100))}%", label, str(n), f"{mean:.2f}",
+                     f"{mean - clean:+.2f}", "chosen" if pick else ""])
+        if pick:
+            k = f"{atk.lower()}{int(round(share * 100))}"
+            m[f"cal_{k}_strength"] = f"{strength:g}"
+            m[f"cal_{k}_acc"] = f"{mean:.2f}"
+            m[f"cal_{k}_met"] = "yes" if mean <= clean - 10 else "no"
+    return _tables("table_calibration", ["Attack", "Share", "Strength", "n", "FedAvg Float32",
+                                         "Minus clean", "Used"], rows,
+                   "0.8fr, 0.6fr, 0.9fr, 0.4fr, 1.1fr, 1fr, 0.8fr")
+
+
+def calibrated_attacks(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
+    if not data.count("calibrated_attacks"):
+        return None
+    rows = []
+    cm_neg = cm_n = 0
+    for atk, share in data.con.execute(
+            "SELECT DISTINCT attack, attacker_share FROM runs WHERE experiment_type='calibrated_attacks' "
+            "ORDER BY 1, 2").fetchall():
+        strength = data.con.execute(
+            "SELECT any_value(CASE WHEN attack = 'ALIE' THEN alie_z_scale ELSE ipm_epsilon END) FROM runs "
+            f"WHERE experiment_type='calibrated_attacks' AND attack='{atk}' "
+            f"AND abs(attacker_share - {share}) < 1e-9").fetchone()[0]
+        label = f"{atk} {int(round(share * 100))}% ({'z x ' if atk == 'ALIE' else 'eps '}{strength:g})"
+        for agg in AGGS:
+            base = (f"experiment_type='calibrated_attacks' AND aggregator='{agg}' AND attack='{atk}' "
+                    f"AND abs(attacker_share - {share}) < 1e-9")
+            f32 = _seeds_acc(data, base + " AND wire_precision='Float32'")
+            i8 = _seeds_acc(data, base + " AND wire_precision='INT8'")
+            res = _paired(i8, f32)
+            rej = data.con.execute(f"SELECT avg(attacker_rejection_rate) * 100 FROM runs WHERE {base} "
+                                   "AND attacker_rejection_rate IS NOT NULL").fetchone()[0]
+            rows.append([label, agg, _ms(list(f32.values())), _ms(list(i8.values())),
+                         f"{res['mean_diff']:+.2f}" if res else "n/a", _p(res["p_perm"]) if res else "n/a",
+                         _fmt(rej, 1) if rej is not None else "-"])
+            k = f"{atk.lower()}{int(round(share * 100))}_{agg.split()[0].lower().replace('-', '')}"
+            m[f"ca_{k}_f32"] = f"{np.mean(list(f32.values())):.2f}"
+            m[f"ca_{k}_int8"] = f"{np.mean(list(i8.values())):.2f}"
+            if res:
+                m[f"ca_{k}_diff"] = f"{res['mean_diff']:+.2f}"
+                m[f"ca_{k}_p"] = _p(res["p_perm"])
+                if agg == "Coordinate median":
+                    cm_n += 1
+                    cm_neg += res["mean_diff"] < 0
+            if rej is not None:
+                m[f"ca_{k}_rej"] = f"{rej:.1f}"
+    m["ca_seeds"] = str(data.con.execute(
+        "SELECT count(DISTINCT seed) FROM runs WHERE experiment_type='calibrated_attacks'").fetchone()[0])
+    m["ca_cm_n_neg"], m["ca_cm_n"] = str(cm_neg), str(cm_n)
+    return _tables("table_calibrated", ["Attack", "Aggregator", "Float32", "INT8", "Diff", "p",
+                                        "Multi-Krum rejection %"], rows,
+                   "1.5fr, 1.4fr, 1.2fr, 1.2fr, 0.6fr, 0.6fr, 1.1fr")
+
+
+def weighted_fedavg(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
+    """FedAvg weighted by client sample count against the unweighted FedAvg of the main grid."""
+    if not data.count("weighted_fedavg"):
+        return None
+    rows = []
+    for atk, share in [("none", 0.0)] + [(a, sh) for a in ("sign-flip", "Gaussian") for sh in (0.1, 0.2, 0.3)]:
+        cond = (f"aggregator='FedAvg' AND attack='{atk}' AND abs(attacker_share - {share}) < 1e-9 "
+                "AND wire_precision='Float32'")
+        w = _seeds_acc(data, "experiment_type='weighted_fedavg' AND " + cond)
+        u = _seeds_acc(data, "experiment_type='grid' AND " + cond)
+        res = _paired(w, u)
+        rows.append([_scen(atk, share), _ms(list(u.values())), _ms(list(w.values())),
+                     f"{res['mean_diff']:+.2f}" if res else "n/a",
+                     f"[{res['ci_low']:+.2f}, {res['ci_high']:+.2f}]" if res else "n/a",
+                     _p(res["p_perm"]) if res else "n/a"])
+        k = "none" if atk == "none" else f"{atk.replace('-', '').lower()}{int(round(share * 100))}"
+        if res:
+            m[f"wf_{k}_diff"] = f"{res['mean_diff']:+.2f}"
+            m[f"wf_{k}_p"] = _p(res["p_perm"])
+        if w:
+            m[f"wf_{k}_w"] = f"{np.mean(list(w.values())):.2f}"
+        if u:
+            m[f"wf_{k}_u"] = f"{np.mean(list(u.values())):.2f}"
+    m["wf_seeds"] = str(data.con.execute(
+        "SELECT count(DISTINCT seed) FROM runs WHERE experiment_type='weighted_fedavg'").fetchone()[0])
+    return _tables("table_weighted", ["Setting", "Unweighted", "Weighted", "Diff", "95% CI", "p"], rows,
+                   "1.1fr, 1.3fr, 1.3fr, 0.7fr, 1.3fr, 0.6fr")
+
+
 def _has_table(con: duckdb.DuckDBPyConnection, name: str) -> bool:
     return bool(con.execute(
         "SELECT count(*) FROM information_schema.tables WHERE table_name = ?", [name]).fetchone()[0])
@@ -580,39 +746,54 @@ def _has_table(con: duckdb.DuckDBPyConnection, name: str) -> bool:
 SECTIONS = [
     ("table_stats", "3.6. Statistical Test of the INT8 Effect (Main Grid, Paired by Seed)",
      "INT8 accuracy minus Float32 accuracy for the same aggregator, attack and seed. The 95% CI is a "
-     "paired t interval; p is an exact two-sided sign-flip permutation test; p (Holm) corrects for the "
-     "seven settings of each aggregator. The last column says whether the whole CI lies within the "
-     "equivalence margin in accuracy points; we chose that margin ourselves."),
-    ("table_mechanism", "3.7. Why INT8 Does Not Hide Attackers: Distances Between Updates",
+     "paired t interval; p is an exact two-sided sign-flip permutation test; p (Holm) corrects over the "
+     "21 settings of the three robust aggregators as one family, as fixed in experiments/config.yaml "
+     "before seeds 10 to 19 were run. FedAvg rows are not part of that family. The last column says "
+     "whether the whole CI lies within the equivalence margin in accuracy points."),
+    ("table_assumed_f", "3.7. Robust Rules Told to Expect Attackers When There Are None",
+     "No attackers. In the main grid, clean runs give the server f = 0, which turns Multi-Krum and "
+     "trimmed mean into the plain mean; here the server is told f = 2, 4 or 6. Diff is INT8 minus "
+     "Float32, paired by seed."),
+    ("table_mechanism", "3.8. Why INT8 Does Not Hide Attackers: Distances Between Updates",
      "Multi-Krum, 20% attackers, alpha 0.5, MLP. Mean L2 distances per round, averaged over rounds and "
-     "seeds. Codec error is the L2 norm of an honest update's compression error (0 for Float32). Only "
-     "runs executed after distance logging was added are included (grid seeds 5 to 9 and the extended "
-     "experiments)."),
-    ("table_strong", "3.8. Attacks Built to Look Honest: ALIE and IPM",
-     "Final test accuracy, mean +- standard deviation over seeds 0 to 4. Diff is INT8 minus Float32, "
-     "paired by seed; p is the exact permutation p-value."),
-    ("table_alpha", "3.9. Label Skew: Dirichlet Alpha 0.1, 0.5 and 1.0",
+     "seeds. Codec error is the L2 norm of an honest update's compression error (0 for Float32)."),
+    ("table_strong", "3.9. ALIE and IPM at Their Published Strengths",
+     "Final test accuracy, mean +- standard deviation over seeds 0 to 4. ALIE uses the z of Baruch et "
+     "al. (2019), IPM uses epsilon 0.1. Diff is INT8 minus Float32, paired by seed; p is the exact "
+     "permutation p-value."),
+    ("table_calibration", "3.10. Choosing ALIE and IPM Strengths",
+     "FedAvg, Float32, seeds 0 to 4. The rule, fixed before these runs: for each attack and share, use "
+     "the smallest strength that lowers mean FedAvg accuracy by at least 10 points against clean "
+     "FedAvg on the same seeds; if none does, use the largest."),
+    ("table_calibrated", "3.11. ALIE and IPM at the Chosen Strengths",
+     "Final test accuracy, mean +- standard deviation over seeds 0 to 9. Diff is INT8 minus Float32, "
+     "paired by seed; p is the exact permutation p-value, not corrected for multiple tests."),
+    ("table_weighted", "3.12. FedAvg Weighted by Client Sample Count",
+     "Float32, seeds 0 to 19. Unweighted is the FedAvg of the main grid; weighted gives each update "
+     "the weight of its client's sample count (McMahan et al., 2017). Diff is weighted minus "
+     "unweighted, paired by seed."),
+    ("table_alpha", "3.13. Label Skew: Dirichlet Alpha 0.1, 0.5 and 1.0",
      "Final INT8 accuracy (mean over seeds 0 to 4) and INT8 minus Float32 (diff). Alpha 0.5 values come "
      "from the main grid and the ALIE runs with the same seeds."),
-    ("table_bits", "3.10. Fewer Bits: INT4 and 1-Bit Sign",
+    ("table_bits", "3.14. Fewer Bits: INT4 and 1-Bit Sign",
      "Final test accuracy, mean +- standard deviation over seeds 0 to 4. Payload per client per round in "
      "the header."),
-    ("table_cnn", "3.11. A Second Model: Small CNN",
+    ("table_cnn", "3.15. A Second Model: Small CNN",
      "Final test accuracy of a 20,522-parameter CNN, mean +- standard deviation. This study uses fewer "
      "seeds and rounds than the MLP grid to limit CPU time."),
-    ("table_cifar", "3.12. A Second Dataset: CIFAR-10",
+    ("table_cifar", "3.16. A Second Dataset: CIFAR-10",
      "Final test accuracy of a 30,138-parameter CNN on CIFAR-10 (20 clients, alpha 0.5), mean +- "
-     "standard deviation. Diff is INT8 minus Float32, paired by seed. Fewer seeds and rounds than the "
-     "MLP grid to limit CPU time."),
-    ("table_long", "3.13. Longer Training: 150 Rounds",
+     "standard deviation over seeds 0 to 9. Diff is INT8 minus Float32, paired by seed; p is the exact "
+     "permutation p-value, not corrected for multiple tests."),
+    ("table_long", "3.17. Longer Training: 150 Rounds",
      "Mean test accuracy over seeds 0 to 4 at rounds 50, 100 and 150, and the gain over the last 50 "
      "rounds as a convergence check."),
-    ("table_tuning", "3.14. Hyperparameter Check on a Validation Split",
+    ("table_tuning", "3.18. Hyperparameter Check on a Validation Split",
      "Clean FedAvg, Float32. 10,000 training images are held out as a validation set before "
      "partitioning; accuracy here is validation accuracy, not test accuracy."),
-    ("table_tuned", "3.15. Rerun at the Best Validation Setting",
+    ("table_tuned", "3.19. Rerun at the Best Validation Setting",
      "MLP, alpha 0.5, seeds 0 to 4. Batch 128 columns are the means of the matching main-grid and ALIE "
-     "runs; the other columns rerun the same settings at the best setting from Section 3.14. Diff is "
+     "runs; the other columns rerun the same settings at the best setting from Section 3.18. Diff is "
      "INT8 minus Float32 at the new setting, paired by seed; p is the exact permutation p-value."),
 ]
 
@@ -623,8 +804,12 @@ def build(con: duckdb.DuckDBPyConnection, figure_dirs: List[Path]) -> Tuple[str,
     m: Dict[str, str] = {}
     built = {
         "table_stats": precision_stats(data, m),
+        "table_assumed_f": clean_assumed_f(data, m),
         "table_mechanism": mechanism(data, m, figure_dirs),
         "table_strong": strong_attacks(data, m),
+        "table_calibration": attack_calibration(data, m),
+        "table_calibrated": calibrated_attacks(data, m),
+        "table_weighted": weighted_fedavg(data, m),
         "table_alpha": alpha_sweep(data, m),
         "table_bits": bit_width(data, m, figure_dirs),
         "table_cnn": cnn(data, m),

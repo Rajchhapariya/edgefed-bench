@@ -99,10 +99,17 @@ class ByzantineAdversary:
         return float(NormalDist().inv_cdf((num_clients - s) / num_clients))
 
     @staticmethod
-    def alie(true_updates: List[np.ndarray], num_byzantine: int) -> np.ndarray:
-        """ALIE update: per-coordinate mean - z * std of all clients' true updates."""
+    def alie(true_updates: List[np.ndarray], num_byzantine: int, z_scale: float = 1.0) -> np.ndarray:
+        """ALIE update: per-coordinate mean - (z_scale * z) * std of all clients' true updates.
+
+        z_scale = 1 is the attack as published. Larger values push the update further
+        from the honest mean; the calibration study uses them to find a strength that
+        actually harms undefended averaging.
+        """
         stacked = np.stack([np.asarray(u, dtype=np.float64) for u in true_updates])
         z = ByzantineAdversary.alie_z(len(true_updates), num_byzantine)
+        if z_scale != 1.0:
+            z = z * z_scale
         return (stacked.mean(axis=0) - z * stacked.std(axis=0)).astype(np.float32)
 
     @staticmethod
@@ -122,6 +129,7 @@ class ByzantineAdversary:
         wire_int8: bool = False,
         wire_precision: Optional[str] = None,
         ipm_epsilon: float = 0.1,
+        alie_z_scale: float = 1.0,
     ) -> Tuple[List[np.ndarray], List[int]]:
         """Replaces the updates of the given Byzantine clients with attacker updates.
 
@@ -136,6 +144,7 @@ class ByzantineAdversary:
             wire_precision: Wire format of the run. Attacker updates are encoded in it
                 too, because the server can only decode payloads in that format.
             ipm_epsilon: Scale of the IPM update.
+            alie_z_scale: Multiplier on the published ALIE z (1 = as published).
 
         Returns:
             Tuple of:
@@ -150,7 +159,7 @@ class ByzantineAdversary:
         # ALIE and IPM send one shared vector, computed once from every true update.
         shared = None
         if attack_type == "alie":
-            shared = ByzantineAdversary.alie(updates, len(byz_set))
+            shared = ByzantineAdversary.alie(updates, len(byz_set), z_scale=alie_z_scale)
         elif attack_type == "ipm":
             shared = ByzantineAdversary.ipm(updates, epsilon=ipm_epsilon)
 

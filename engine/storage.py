@@ -56,6 +56,14 @@ def _feature_array(x: np.ndarray) -> pa.Array:
     return pa.array(x.tolist(), type=pa.list_(pa.float32()))
 
 
+def _write_parquet_atomic(table: pa.Table, path: Path) -> None:
+    """Writes to a temporary file and renames it, so a reader never sees a partial file
+    (several runner processes may build or read shards at the same time)."""
+    tmp = path.with_name(f"{path.name}.tmp{os.getpid()}")
+    pq.write_table(table, str(tmp), compression="snappy")
+    os.replace(tmp, path)
+
+
 def client_shard_dir(
     data_root: Union[str, Path],
     seed: int = DEFAULT_SEED,
@@ -237,18 +245,21 @@ class DataPartitioner:
             )
 
             out_path = target_dir / f"client_{client_id:02d}.parquet"
-            pq.write_table(table, str(out_path), compression="snappy")
+            _write_parquet_atomic(table, out_path)
             generated_paths.append(str(out_path.resolve()))
 
-        test_table = pa.Table.from_arrays(
-            [
-                pa.array(range(len(y_test)), type=pa.int64()),
-                pa.array(y_test, type=pa.int64()),
-                _feature_array(x_test),
-            ],
-            names=["sample_id", "label", "features"],
-        )
-        pq.write_table(test_table, str(self.test_parquet_path), compression="snappy")
+        # The test split is the same for every seed, and other processes may be reading
+        # it, so it is written once and never rewritten.
+        if not Path(self.test_parquet_path).exists():
+            test_table = pa.Table.from_arrays(
+                [
+                    pa.array(range(len(y_test)), type=pa.int64()),
+                    pa.array(y_test, type=pa.int64()),
+                    _feature_array(x_test),
+                ],
+                names=["sample_id", "label", "features"],
+            )
+            _write_parquet_atomic(test_table, Path(self.test_parquet_path))
 
         return generated_paths
 
