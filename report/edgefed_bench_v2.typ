@@ -66,7 +66,7 @@
 
 In federated learning, clients train on their own data and send only model updates to a server, which combines them into a global model (McMahan et al., 2017). Uploading those updates is often the expensive direction, so clients may compress them (Konečný et al., 2016). Plain averaging also trusts every client: FedAvg takes the mean of all updates, so one arbitrary update can move the result anywhere (Blanchard et al., 2017). Byzantine-robust aggregators address this by comparing updates and discarding or down-weighting outliers.
 
-Quantizing updates to INT8 cuts the upload to about a quarter, but it adds a rounding error to every coordinate. Since robust aggregators work by comparing updates, that error could in principle change what they keep. Our research question is:
+Quantizing updates to INT8 cuts the upload by #m.savings%, but it adds a rounding error to every coordinate. Since robust aggregators work by comparing updates, that error could in principle change what they keep. Our research question is:
 
 #pad(x: 1.2em)[_Does uniform symmetric INT8 quantization of client updates reduce the final accuracy or the attacker rejection of Multi-Krum, coordinate-wise median and coordinate-wise trimmed mean under non-IID Dirichlet label skew ($alpha = 0.5$)?_]
 
@@ -245,7 +245,11 @@ We reran clean, 20% sign-flip and 20% ALIE runs for all four aggregators at #m.t
 // ---------------------------------------------------------------- 5
 = Related Work <sec-related>
 
-Multi-Krum comes from Blanchard et al. (2017); coordinate-wise median and trimmed mean from Yin et al. (2018). Karimireddy, He and Jaggi (2022) show that robust aggregators can fail under heterogeneous data even without attackers. ALIE (Baruch et al., 2019) and IPM (Xie et al., 2019) are attacks designed to pass such defences. On compression, QSGD (Alistarh et al., 2017) and signSGD with majority vote (Bernstein et al., 2019) reduce communication, and error feedback (Karimireddy et al., 2019) recovers accuracy for biased compressors. Ghosh et al. (2021) and Zhu and Ling (2023) combine compression with Byzantine robustness and prove rates for new algorithms. We propose no method. We measure whether plain uniform quantization changes three standard robust aggregators under a fixed seed protocol, and we log the distances that explain part of the result.
+Multi-Krum comes from Blanchard et al. (2017); coordinate-wise median and trimmed mean from Yin et al. (2018). Karimireddy, He and Jaggi (2022) show that robust aggregators can fail under heterogeneous data even without attackers. ALIE (Baruch et al., 2019) and IPM (Xie et al., 2019) are attacks designed to pass such defences. On compression, QSGD (Alistarh et al., 2017) and signSGD with majority vote (Bernstein et al., 2019) reduce communication, and error feedback (Karimireddy et al., 2019) recovers accuracy for biased compressors. Ghosh et al. (2021), Zhu and Ling (2023), Gorbunov et al. (2023) and Rammal et al. (2023) combine compression with Byzantine robustness and prove rates for new algorithms. Allouah et al. (2023) add a nearest-neighbour mixing step before robust aggregation to handle heterogeneous data, and Blades (Li et al., 2022) evaluates many attacks and defences, including ALIE and IPM, in one framework.
+
+Closest to our question, Pandu et al. (2026) quantize uplink updates with stochastic rounding, down to 2 bits, for intrusion-detection data, and evaluate coordinate median, trimmed mean and a distance filter under attack. They report that client-scaled quantization changes the attack impact by at most 2.9 points against 32-bit updates, over 3 seeds, and that most of the protection they observe comes from a server-set clipping range. Our study differs in data (images), rounding (deterministic), aggregators (Multi-Krum included) and statistics (#m.grid_seeds paired seeds with a planned test). The INT8 costs we detect, at most #m.stat_max_abs_robust points, are below the resolution of their comparison, so the two results do not conflict.
+
+We propose no method. We measure whether plain uniform quantization changes three standard robust aggregators under a fixed seed protocol, and we log the distances that explain part of the result.
 
 // ---------------------------------------------------------------- 6
 = Limitations
@@ -273,6 +277,8 @@ In this simulation, INT8 quantization of client updates cut the upload by #m.sav
 
 Alistarh, D., Grubic, D., Li, J., Tomioka, R., & Vojnovic, M. (2017). QSGD: Communication-efficient SGD via gradient quantization and encoding. _NIPS 2017_, 1709--1720.
 
+Allouah, Y., Farhadkhani, S., Guerraoui, R., Gupta, N., Pinot, R., & Stephan, J. (2023). Fixing by mixing: A recipe for optimal Byzantine ML under heterogeneity. _AISTATS 2023_, PMLR 206:1232--1300.
+
 Baruch, M., Baruch, G., & Goldberg, Y. (2019). A little is enough: Circumventing defenses for distributed learning. _NeurIPS 2019_.
 
 Bernstein, J., Wang, Y.-X., Azizzadenesheli, K., & Anandkumar, A. (2018). signSGD: Compressed optimisation for non-convex problems. _ICML 2018_, 560--569.
@@ -282,6 +288,8 @@ Bernstein, J., Zhao, J., Azizzadenesheli, K., & Anandkumar, A. (2019). signSGD w
 Blanchard, P., El Mhamdi, E. M., Guerraoui, R., & Stainer, J. (2017). Machine learning with adversaries: Byzantine tolerant gradient descent. _NeurIPS 2017_.
 
 Ghosh, A., Maity, R. K., Kadhe, S., Mazumdar, A., & Ramchandran, K. (2021). Communication-efficient and Byzantine-robust distributed learning with error feedback. _IEEE Journal on Selected Areas in Information Theory_, 2(3).
+
+Gorbunov, E., Horváth, S., Richtárik, P., & Gidel, G. (2023). Variance reduction is an antidote to Byzantines: Better rates, weaker assumptions and communication compression as a cherry on the top. _ICLR 2023_.
 
 Hsu, T.-M. H., Qi, H., & Brown, M. (2019). Measuring the effects of non-identical data distribution for federated visual classification. _arXiv:1909.06335_.
 
@@ -293,9 +301,15 @@ Konečný, J., McMahan, H. B., Yu, F. X., Richtárik, P., Suresh, A. T., & Bacon
 
 Krizhevsky, A. (2009). Learning multiple layers of features from tiny images. Technical report, University of Toronto.
 
+Li, S., Ngai, E., Ye, F., Ju, L., Zhang, T., & Voigt, T. (2022). Blades: A unified benchmark suite for Byzantine attacks and defenses in federated learning. _arXiv:2206.05359_.
+
 McMahan, B., Moore, E., Ramage, D., Hampson, S., & Agüera y Arcas, B. (2017). Communication-efficient learning of deep networks from decentralized data. _AISTATS 2017_, 1273--1282.
 
+Pandu, R., Munirathnam, L., Muralidhar, M., Kumar Babu, D. R., Ilagure, Z., & Yogarayan, S. (2026). Quantization-aware federated learning for resource-constrained IoT intrusion detection: Accuracy, communication and robustness trade-offs. _Future Internet_, 18(11), 638. DOI 10.3390/fi18110638.
+
 Raasveldt, M., & Mühleisen, H. (2019). DuckDB: An embeddable analytical database. _SIGMOD 2019_, 1981--1984.
+
+Rammal, A., Gruntkowska, K., Fedin, N., Gorbunov, E., & Richtárik, P. (2023). Communication compression for Byzantine robust learning: New efficient algorithms and improved rates. _arXiv:2310.09804_.
 
 Xiao, H., Rasul, K., & Vollgraf, R. (2017). Fashion-MNIST: A novel image dataset for benchmarking machine learning algorithms. _arXiv:1708.07747_.
 
