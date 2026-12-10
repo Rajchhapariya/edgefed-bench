@@ -1,4 +1,4 @@
-// EdgeFed-Bench v2 report. Every number comes from metrics.typ and tables.typ,
+// int8-robust-fl report. Every number comes from metrics.typ and tables.typ,
 // which experiments/make_report_assets.py writes from results/results.duckdb.
 
 #import "metrics.typ": m
@@ -44,7 +44,7 @@
   #v(0.5cm)
   #text(size: 11pt)[Raj Chhapariya]
   #v(0.1cm)
-  #text(size: 9pt)[#link("https://github.com/Rajchhapariya/edgefed-bench")[github.com/Rajchhapariya/edgefed-bench] #h(0.6em) | #h(0.6em) December 2026]
+  #text(size: 9pt)[#link("https://github.com/Rajchhapariya/int8-robust-fl")[github.com/Rajchhapariya/int8-robust-fl] #h(0.6em) | #h(0.6em) December 2026]
   #v(0.5cm)
 ]
 
@@ -313,7 +313,7 @@ Zhu, H., & Ling, Q. (2023). Byzantine-robust distributed learning with compressi
 #set heading(numbering: "A.1")
 = Reproduction
 
-Every table, figure and number in this report is generated from `results/results.duckdb` by `experiments/make_report_assets.py`. Code and data: #link("https://github.com/Rajchhapariya/edgefed-bench")[github.com/Rajchhapariya/edgefed-bench].
+Every table, figure and number in this report is generated from `results/results.duckdb` by `experiments/make_report_assets.py`. Code and data: #link("https://github.com/Rajchhapariya/int8-robust-fl")[github.com/Rajchhapariya/int8-robust-fl].
 
 ```bash
 pip install -r requirements.txt

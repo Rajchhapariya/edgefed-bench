@@ -1,4 +1,4 @@
-# EdgeFed-Bench: A Simulation Study of INT8 Update Quantization and Byzantine-Robust Aggregation
+# int8-robust-fl: A Simulation Study of INT8 Update Quantization and Byzantine-Robust Aggregation
 
 A simulation study in federated learning. It measures whether INT8 quantization of client updates weakens Byzantine-robust aggregation. All clients run in one process on one CPU; nothing is measured on phones or other devices. Client data is stored as Parquet shards and read through DuckDB.
 
@@ -400,7 +400,7 @@ MLP, alpha 0.5, seeds 0 to 4. Batch 128 columns are the means of the matching ma
 ## 4. Code Structure
 
 ```
-edgefed-bench/
+int8-robust-fl/
 ├── requirements.txt
 ├── simulate.py                   # Quick 4-regime check with telemetry logging
 ├── data/                         # Parquet client shards, test split, telemetry (generated)
@@ -482,8 +482,8 @@ For $N$ client updates $\{\mathbf{v}_1, \dots, \mathbf{v}_N\}$ and an assumed nu
 ### 7.1. Setup
 
 ```bash
-git clone https://github.com/Rajchhapariya/edgefed-bench.git
-cd edgefed-bench
+git clone https://github.com/Rajchhapariya/int8-robust-fl.git
+cd int8-robust-fl
 pip install -r requirements.txt
 ```
 

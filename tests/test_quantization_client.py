@@ -1,4 +1,4 @@
-"""Unit test suite for INT8 quantization and edge client optimization."""
+"""Unit test suite for INT8 quantization and client training."""
 
 import unittest
 import numpy as np
@@ -10,7 +10,7 @@ from engine.storage import EdgeStore, initialize_storage_pipeline
 
 
 class TestQuantizationAndClient(unittest.TestCase):
-    """Tests verifying INT8 bounds, quantization noise, and edge training."""
+    """Tests verifying INT8 bounds, quantization noise, and client training."""
 
     def test_01_quantize_dequantize_bounds(self):
         """Verify INT8 output is int8 in [-127, 127] and the error stays within S / 2."""

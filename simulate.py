@@ -228,9 +228,9 @@ def run_regime(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="EdgeFed-Bench Benchmark Runner")
+    parser = argparse.ArgumentParser(description="int8-robust-fl single-run simulator")
     parser.add_argument("--rounds", type=int, default=5, help="Number of federated communication rounds (default: 5)")
-    parser.add_argument("--clients", type=int, default=20, help="Total edge clients (default: 20)")
+    parser.add_argument("--clients", type=int, default=20, help="Total simulated clients (default: 20)")
     parser.add_argument("--alpha", type=float, default=0.5, help="Dirichlet concentration parameter (default: 0.5)")
     parser.add_argument("--batch_size", type=int, default=128, help="Client batch size (default: 128)")
     parser.add_argument("--lr", type=float, default=0.05, help="Client learning rate (default: 0.05)")
@@ -251,7 +251,7 @@ def main():
     args = parser.parse_args()
 
     print("==================================================================")
-    print("EdgeFed-Bench: Byzantine-Robust Federated Learning Benchmark")
+    print("int8-robust-fl: Byzantine-robust federated learning simulation")
     print("==================================================================")
     print(f"Configuration: {args.clients} clients, alpha={args.alpha}, rounds={args.rounds}, attack={args.attack_type}, seed={args.seed}")
 

@@ -108,7 +108,7 @@ class TestAdversaryAndAggregator(unittest.TestCase):
             scaling_factor=2.5,
         )
 
-        # Simulate edge nodes quantizing updates to INT8 before sending to server
+        # Simulate clients quantizing updates to INT8 before sending to server
         quantized_dequantized_updates = []
         for upd in poisoned_updates:
             q_arr, scale = Int8Quantizer.quantize(upd)

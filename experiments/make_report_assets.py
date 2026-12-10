@@ -713,7 +713,7 @@ def main():
     con = duckdb.connect(str(db_path), read_only=True)
 
     print("==================================================================")
-    print("EdgeFed-Bench v2: Generating Analytical Report Assets")
+    print("int8-robust-fl: generating report assets")
     print("==================================================================")
 
     generate_figure_1_convergence(con, [figures_dir, report_dir / "figures"])

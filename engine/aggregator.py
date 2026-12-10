@@ -1,4 +1,4 @@
-"""Server aggregation rules for EdgeFed-Bench.
+"""Server aggregation rules for int8-robust-fl.
 
 FedAvg is the undefended baseline. Coordinate-wise median, coordinate-wise trimmed
 mean and Multi-Krum are the Byzantine-robust defences.

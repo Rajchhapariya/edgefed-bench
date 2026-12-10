@@ -18,6 +18,7 @@ Work on branch `fix/simulation-study-audit`, based on commit 8bc3565, after a se
 | AUDIT_REPORT.md | Moved to `docs/AUDIT_2026-11-19.md`; it describes commit e516f09. |
 | CHANGES.md, results/ENVIRONMENT.md, docs/REPORT_NOTES.md | Local file paths removed. |
 | tests/ | `tests/test_fixes_2026_12.py` is new (atomic writes, default options keep hashes, stable shards); run counts in two tests updated. |
+| All docs, docstrings and command-line help | The project is renamed from EdgeFed-Bench to int8-robust-fl, and the GitHub repository with it; "edge" is removed where it described the simulated clients. Older entries below keep the old name. The report source keeps its file name `report/edgefed_bench_v2.typ`. |
 | report/edgefed_bench_v2.pdf, results/test_run.txt | No longer kept in the repository. Build the PDF from the `.typ` source; run the tests with `python -m unittest discover tests`. |
 
 The work below was done on branch `fix/audit-bugs`, based on commit e516f09. The first two rounds were committed as 0f4a9f4, the third as 556f60e and the fourth as c2914fb. The branch was merged into `main` through pull request #1 (merge commit 9cea81f). Later fixes went straight to `main`.

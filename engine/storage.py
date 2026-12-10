@@ -164,7 +164,7 @@ class DataPartitioner:
 
         Args:
             labels: Array of integer class labels.
-            num_clients: Number of simulated edge clients (default: 20).
+            num_clients: Number of simulated clients (default: 20).
             alpha: Concentration parameter. Lower values give more label skew; as alpha grows
                    the split approaches IID.
             seed: Random seed; the same seed gives the same split.
@@ -370,7 +370,7 @@ class TelemetryEngine:
         self._init_schema()
 
     def _init_schema(self) -> None:
-        """Initializes tables for edge telemetry and global evaluations."""
+        """Initializes tables for client telemetry and global evaluations."""
         self.con.execute("""
             CREATE TABLE IF NOT EXISTS round_telemetry (
                 experiment_id VARCHAR,
@@ -412,7 +412,7 @@ class TelemetryEngine:
         quantized: bool,
         local_loss: float,
     ) -> None:
-        """Appends edge client telemetry entry."""
+        """Appends a client telemetry entry."""
         self.con.execute(
             """
             INSERT INTO round_telemetry (

@@ -1,4 +1,4 @@
-# EdgeFed-Bench experiment configuration.
+# int8-robust-fl experiment configuration.
 # Seeds 0-4 of the grid and wrong-f experiment were the first run; seeds 5-9 were
 # added later for tighter confidence intervals, and seeds 10-19 in December 2026.
 # Runs are keyed by a config hash, so extending a seed list only runs the new seeds.
