@@ -1,4 +1,4 @@
-"""Byzantine attacks used in int8-robust-fl.
+"""Byzantine attacks used in EdgeFed-Bench.
 
 Sign-flip sends a scaled, negated honest update. Gaussian sends zero-mean noise
 that ignores the honest update entirely. Both are easy to spot because they sit far

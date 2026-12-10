@@ -755,7 +755,7 @@ def delete_runs(con: duckdb.DuckDBPyConnection, hashes: List[str]) -> None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="int8-robust-fl experiment runner")
+    parser = argparse.ArgumentParser(description="EdgeFed-Bench experiment runner")
     parser.add_argument(
         "--config",
         type=str,
@@ -837,7 +837,7 @@ def main():
                              f"for example {sorted(missing)[:3]}")
 
     print("==================================================================")
-    print("int8-robust-fl experiment runner")
+    print("EdgeFed-Bench experiment runner")
     print("==================================================================")
     for s in selected:
         print(f"  - {s}: {len(configs[s])} runs")
