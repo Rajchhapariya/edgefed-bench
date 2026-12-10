@@ -16,7 +16,7 @@ The report is 13 pages. The first version was 4 pages; version 2.1 adds the stat
 
 ## Why the report does not import the shared template
 
-The build specification asks the report to reuse the shared template at `C:\Users\Rajch\Desktop\Research\templates\report_template.typ`. Typst 0.15 does not let a document read files outside the project root: an `#import "../../../templates/report_template.typ"` fails with `path would escape the project root`. Keeping the styling inside the repository also means the report compiles on any machine that has the repository.
+The build specification asks the report to reuse a shared template kept outside this repository. Typst 0.15 does not let a document read files outside the project root: an `#import "../../../templates/report_template.typ"` fails with `path would escape the project root`. Keeping the styling inside the repository also means the report compiles on any machine that has the repository.
 
 ## Numbers come from generated files
 

@@ -1,5 +1,25 @@
 # Changes Since the Audit
 
+## December 2026: simulation-study fixes
+
+Work on branch `fix/simulation-study-audit`, based on commit b1faba0, after a second audit of the whole project. The project is now described as a simulation study, not an edge benchmark: no code runs on or measures a device.
+
+| File | Change |
+| :--- | :--- |
+| results/results.duckdb | The 320 runs at 10 PyTorch threads (grid and wrong-f, seeds 0 to 4) no longer reproduced exactly on this machine, even with the code that made them. They and one incomplete run (36 of 50 round rows) were rerun at 2 threads and replaced. Every stored run now uses 2 threads, and stored 2-thread runs reproduce bit for bit. 1,748 new runs were added: grid and wrong-f seeds 10 to 19, CIFAR-10 seeds 3 to 9, and the four new experiments below. 3,372 runs in total. |
+| experiments/config.yaml | The analysis plan is written at the top of the file (Holm over the 21 robust-aggregator settings as one family, the +-0.5 margin, 2 threads), fixed before the new runs. Grid and wrong-f seeds go to 0 to 19, CIFAR-10 to 0 to 9. New experiments: `clean_assumed_f` (Multi-Krum and trimmed mean told f = 2, 4 or 6 with no attackers; with f = 0 both are the plain mean), `attack_calibration` and `calibrated_attacks` (ALIE and IPM at strengths chosen by a rule fixed before the runs), and `weighted_fedavg` (FedAvg weighted by sample count). |
+| engine/adversary.py | ALIE takes a strength factor `alie_z_scale` (default 1, the published attack). |
+| experiments/run_grid.py | A run is written in one transaction, so a crash cannot leave a partial run; on start, runs with missing rounds are deleted and run again. New options `fedavg_weighting`, `ipm_epsilon` and `alie_z_scale`; at their defaults every stored config hash is unchanged. `--hashes FILE` runs only the listed runs. `--shard k/K` now assigns runs by config hash, so a restarted process resumes exactly its own runs. |
+| experiments/merge_results.py | Each source is merged in one transaction and refused if it has incomplete runs. `--replace` replaces runs already in the target. |
+| engine/storage.py | Shard and test files are written to a temporary name and then renamed, and the shared test file is written only once. Before this, a process building a new seed could rewrite `test.parquet` while another process read it. |
+| experiments/stats.py | The exact permutation test builds all 2^n signed sums by doubling, so 20 seeds take well under a second. Results are identical to the old loop. |
+| experiments/extended_analysis.py, experiments/make_report_assets.py | The main test uses one Holm family over the 21 robust-aggregator settings; seeds 10 to 19 are also reported alone. New tables for the four new experiments. CIFAR-10 rows get p-values. Payload units are KiB and MiB, since the values are divided by 1,024. |
+| report/edgefed_bench_v2.typ, README.md | Rewritten as a simulation study with the new results: INT8 lowers coordinate median in 7 of 7 settings and trimmed mean in 3 of 7 after correction, all but one within 0.5 points, and Multi-Krum in none. |
+| AUDIT_REPORT.md | Moved to `docs/AUDIT_2026-11-19.md`; it describes commit 293d825. |
+| CHANGES.md, results/ENVIRONMENT.md, docs/REPORT_NOTES.md | Local file paths removed. |
+| tests/ | `tests/test_fixes_2026_12.py` is new (atomic writes, default options keep hashes, stable shards); run counts in two tests updated. |
+| results/test_run.txt | Fresh test output: 64 tests, OK. The system temporary folder in it is written as `%TEMP%`. |
+
 The work below was done on branch `fix/audit-bugs`, based on commit 293d825. The first two rounds were committed as c192e70, the third as 22c2f51 and the fourth as 4287c5a. The branch was merged into `main` through pull request #1 (merge commit 9c760d8). Later fixes went straight to `main`.
 
 ## After the merge
@@ -65,7 +85,7 @@ The working tree holds two sets of changes:
 - **Bug fixes** that you asked for after the audit. These change code logic.
 - **Prose rewrite**, which is wording only.
 
-The bug-fix diff is also saved on its own as a patch (text files only) at a temporary folder outside the repository. That folder can be cleared by a reboot.
+The bug-fix diff was also saved on its own as a patch in a temporary folder outside the repository; that copy is no longer kept.
 
 ## How we checked them
 
@@ -98,7 +118,7 @@ The bug-fix diff is also saved on its own as a patch (text files only) at a temp
 | verify_storage.py | Removed. Its checks are covered by tests/test_storage.py. |
 | data/telemetry_time.duckdb | Removed. It is an untracked orphan; a copy is in the scratchpad `removed` folder. |
 
-A copy of the database from before the rerun is at a temporary folder outside the repository.
+A copy of the database from before the rerun was kept in a temporary folder outside the repository; that copy is no longer kept.
 
 ## Bug fixes (code logic)
 

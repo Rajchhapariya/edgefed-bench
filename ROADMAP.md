@@ -1,6 +1,6 @@
 # Roadmap
 
-Status of the items from the audit in `AUDIT_REPORT.md`. Every item below was worked on in version 2.1; items 2, 6, 8 and 12 were finished on 2026-11-20 and merged into `main`. Results are in `results/results.duckdb`, the README results block and `report/edgefed_bench_v2.pdf`.
+Status of the items from the November 2026 audit in `docs/AUDIT_2026-11-19.md`. Every item below was worked on in version 2.1; items 2, 6, 8 and 12 were finished on 2026-11-20 and merged into `main`. Results are in `results/results.duckdb`, the README results block and `report/edgefed_bench_v2.pdf`.
 
 ## Needed before writing the paper
 
