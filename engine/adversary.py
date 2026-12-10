@@ -5,11 +5,15 @@ that ignores the honest update entirely. Both are easy to spot because they sit 
 from honest updates.
 
 ALIE and IPM are built to stay close to honest updates. Both assume an omniscient
-attacker that sees every client's true update in the round:
-- ALIE (Baruch et al., NeurIPS 2019): every attacker sends mean - z * std, per
-  coordinate, with z chosen so the update stays inside the spread of honest ones.
+attacker that sees the update of every client (attackers included) before the attack
+replaces it. In quantized runs these are the updates after wire encoding and decoding,
+as the server would receive them, not the unquantized ones.
+- ALIE (Baruch et al., 2019): every attacker sends mean - z * std, per coordinate, with
+  z chosen so the update stays inside the spread of honest ones. z follows Algorithm 3
+  of the first arXiv version (arXiv:1902.06156v1); see alie_z.
 - IPM (Xie et al., UAI 2019): every attacker sends -epsilon * mean, a small update that
-  points against the honest direction.
+  points against the honest direction. The mean is over all N clients, not only the
+  N - f honest ones as in the paper.
 """
 
 from __future__ import annotations
@@ -94,13 +98,19 @@ class ByzantineAdversary:
 
     @staticmethod
     def alie_z(num_clients: int, num_byzantine: int) -> float:
-        """z for ALIE from Baruch et al. (2019): s = floor(N/2 + 1) - f, z = Phi^-1((N - s) / N)."""
+        """z for ALIE: s = floor(N/2 + 1) - f, z = Phi^-1((N - s) / N).
+
+        This is Algorithm 3 of the first arXiv version of Baruch et al. (2019),
+        arXiv:1902.06156v1. The NeurIPS 2019 version uses Phi^-1((N - f - s) / (N - f)),
+        which gives a smaller z: for N = 20 and f = 2, 4, 6 it gives 0.0000, 0.1573 and
+        0.3661 where this function gives 0.1257, 0.3853 and 0.6745.
+        """
         s = (num_clients // 2 + 1) - num_byzantine
         return float(NormalDist().inv_cdf((num_clients - s) / num_clients))
 
     @staticmethod
     def alie(true_updates: List[np.ndarray], num_byzantine: int, z_scale: float = 1.0) -> np.ndarray:
-        """ALIE update: per-coordinate mean - (z_scale * z) * std of all clients' true updates.
+        """ALIE update: per-coordinate mean - (z_scale * z) * std of all clients' updates.
 
         z_scale = 1 is the attack as published. Larger values push the update further
         from the honest mean; the calibration study uses them to find a strength that
@@ -114,7 +124,7 @@ class ByzantineAdversary:
 
     @staticmethod
     def ipm(true_updates: List[np.ndarray], epsilon: float = 0.1) -> np.ndarray:
-        """IPM update: -epsilon times the mean of all clients' true updates."""
+        """IPM update: -epsilon times the mean of all clients' updates."""
         stacked = np.stack([np.asarray(u, dtype=np.float64) for u in true_updates])
         return (-epsilon * stacked.mean(axis=0)).astype(np.float32)
 
@@ -144,7 +154,7 @@ class ByzantineAdversary:
             wire_precision: Wire format of the run. Attacker updates are encoded in it
                 too, because the server can only decode payloads in that format.
             ipm_epsilon: Scale of the IPM update.
-            alie_z_scale: Multiplier on the published ALIE z (1 = as published).
+            alie_z_scale: Multiplier on the ALIE z from alie_z (1 = unscaled).
 
         Returns:
             Tuple of:
@@ -156,7 +166,8 @@ class ByzantineAdversary:
         if wire_precision is None:
             wire_precision = "INT8" if wire_int8 else "Float32"
 
-        # ALIE and IPM send one shared vector, computed once from every true update.
+        # ALIE and IPM send one shared vector, computed once from every client's update
+        # as received (decoded from the wire format in quantized runs).
         shared = None
         if attack_type == "alie":
             shared = ByzantineAdversary.alie(updates, len(byz_set), z_scale=alie_z_scale)

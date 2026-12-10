@@ -18,6 +18,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from experiments import stats
+from experiments.stats import fmt_fixed
 from engine import compression
 
 AGGS = ["FedAvg", "Multi-Krum", "Coordinate median", "Trimmed mean"]
@@ -33,21 +34,21 @@ EQUIV_MARGIN = 0.5
 
 
 def _fmt(v: Optional[float], digits: int = 2) -> str:
-    return "n/a" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:.{digits}f}"
+    return "n/a" if v is None or (isinstance(v, float) and np.isnan(v)) else fmt_fixed(v, digits)
 
 
 def _ms(vals: Sequence[float]) -> str:
     if not vals:
         return "n/a"
     sd = float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
-    return f"{np.mean(vals):.2f} +- {sd:.2f}"
+    return f"{fmt_fixed(np.mean(vals), 2)} +- {fmt_fixed(sd, 2)}"
 
 
 def _p(p: float) -> str:
     if p < 0.001:
         return "<0.001"
     # A value that would round to 0.050 gets a fourth decimal, so the side of 0.05 it is on stays visible.
-    return f"{p:.4f}" if f"{p:.3f}" == "0.050" else f"{p:.3f}"
+    return f"{fmt_fixed(p, 4)}" if f"{fmt_fixed(p, 3)}" == "0.050" else f"{fmt_fixed(p, 3)}"
 
 
 def _tables(name: str, header: List[str], rows: List[List[str]], widths: str) -> Tuple[str, str]:
@@ -93,6 +94,27 @@ class Data:
                                 [experiment_type]).fetchone()[0]
 
 
+def _rejection(data: Data, where: str) -> Tuple[Optional[float], Optional[float]]:
+    """Mean attacker rejection rate (%) for Float32 and for INT8, kept apart."""
+    out = []
+    for precision in ("Float32", "INT8"):
+        out.append(data.con.execute(
+            f"SELECT avg(attacker_rejection_rate) * 100 FROM runs WHERE {where} "
+            f"AND wire_precision='{precision}' AND attacker_rejection_rate IS NOT NULL").fetchone()[0])
+    return out[0], out[1]
+
+
+def _rej_cell(r32: Optional[float], r8: Optional[float]) -> str:
+    return "-" if r32 is None and r8 is None else f"{_fmt(r32, 1)} / {_fmt(r8, 1)}"
+
+
+def _rej_metrics(m: Dict[str, str], prefix: str, r32: Optional[float], r8: Optional[float]) -> None:
+    if r32 is not None:
+        m[f"{prefix}_rej_f32"] = fmt_fixed(r32, 1)
+    if r8 is not None:
+        m[f"{prefix}_rej_int8"] = fmt_fixed(r8, 1)
+
+
 def _seeds_acc(data: Data, where: str) -> Dict[int, float]:
     rows = data.con.execute(f"SELECT seed, final_accuracy FROM runs WHERE {where}").fetchall()
     return {s: a for s, a in rows}
@@ -131,9 +153,9 @@ def precision_stats(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
     rows = []
     for (agg, attack, share, f32, i8, r), p_adj in zip(tests, adj):
         within = -EQUIV_MARGIN < r["ci_low"] and r["ci_high"] < EQUIV_MARGIN
-        rows.append([agg, _scen(attack, share), str(r["n"]), f"{np.mean(list(f32.values())):.2f}",
-                     f"{np.mean(list(i8.values())):.2f}", f"{r['mean_diff']:+.2f}",
-                     f"[{r['ci_low']:+.2f}, {r['ci_high']:+.2f}]", _p(r["p_perm"]),
+        rows.append([agg, _scen(attack, share), str(r["n"]), f"{fmt_fixed(np.mean(list(f32.values())), 2)}",
+                     f"{fmt_fixed(np.mean(list(i8.values())), 2)}", f"{fmt_fixed(r['mean_diff'], 2, True)}",
+                     f"[{fmt_fixed(r['ci_low'], 2, True)}, {fmt_fixed(r['ci_high'], 2, True)}]", _p(r["p_perm"]),
                      _p(p_adj) if p_adj is not None else "-", "yes" if within else "no"])
     robust = [(tests[i], adj[i]) for i in robust_idx]
     sig = [(t, p) for t, p in robust if p < 0.05]
@@ -142,7 +164,7 @@ def precision_stats(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
     m["stat_n_seeds"] = str(n_seeds)
     m["stat_min_p"] = f"{2 / 2 ** n_seeds:.1e}"
     m["stat_min_p_holm"] = f"{len(robust) * 2 / 2 ** n_seeds:.1e}"
-    m["stat_margin"] = f"{EQUIV_MARGIN:.1f}"
+    m["stat_margin"] = f"{fmt_fixed(EQUIV_MARGIN, 1)}"
     m["stat_n_robust"] = str(len(robust))
     m["stat_n_equiv_robust"] = str(sum(
         1 for t, _ in robust if -EQUIV_MARGIN < t[5]["ci_low"] and t[5]["ci_high"] < EQUIV_MARGIN))
@@ -151,9 +173,9 @@ def precision_stats(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
         if not (-EQUIV_MARGIN < t[5]["ci_low"] and t[5]["ci_high"] < EQUIV_MARGIN)) or "none"
     m["stat_n_sig"] = str(len(sig))
     m["stat_n_sig_robust"] = str(len(sig))
-    m["stat_max_abs_robust"] = f"{max(abs(t[5]['mean_diff']) for t, _ in robust):.2f}"
+    m["stat_max_abs_robust"] = f"{fmt_fixed(max(abs(t[5]['mean_diff']) for t, _ in robust), 2)}"
     worst = max(robust, key=lambda tp: max(abs(tp[0][5]["ci_low"]), abs(tp[0][5]["ci_high"])))[0]
-    m["stat_widest_ci_robust"] = f"{max(abs(worst[5]['ci_low']), abs(worst[5]['ci_high'])):.2f}"
+    m["stat_widest_ci_robust"] = f"{fmt_fixed(max(abs(worst[5]['ci_low']), abs(worst[5]['ci_high'])), 2)}"
     m["stat_widest_ci_case"] = f"{worst[0]}, {_scen(worst[1], worst[2])}"
     m["stat_sig_aggs"] = ", ".join(sorted({t[0] for t, _ in sig})) or "none"
     for agg in AGGS:
@@ -163,10 +185,10 @@ def precision_stats(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
         m[f"stat_{k}_n_neg"] = str(sum(1 for t, _ in mine if t[5]["mean_diff"] < 0))
         m[f"stat_{k}_n"] = str(len(mine))
         diffs = [t[5]["mean_diff"] for t, _ in mine]
-        m[f"stat_{k}_min_diff"] = f"{min(diffs):+.2f}"
-        m[f"stat_{k}_max_diff"] = f"{max(diffs):+.2f}"
+        m[f"stat_{k}_min_diff"] = f"{fmt_fixed(min(diffs), 2, True)}"
+        m[f"stat_{k}_max_diff"] = f"{fmt_fixed(max(diffs), 2, True)}"
     m["stat_sig_list"] = "; ".join(
-        f"{t[0]}, {_scen(t[1], t[2])} ({t[5]['mean_diff']:+.2f})" for t, _ in sig) or "none"
+        f"{t[0]}, {_scen(t[1], t[2])} ({fmt_fixed(t[5]['mean_diff'], 2, True)})" for t, _ in sig) or "none"
 
     # Seeds 10-19 were run after the plan was fixed. Shown separately, as a check that the
     # direction of each effect holds on data nobody had seen; not part of the planned test.
@@ -185,7 +207,7 @@ def precision_stats(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                                           and np.sign(res["mean_diff"]) == np.sign(r["mean_diff"])))
         late_adj = stats.holm([x[2]["p_perm"] for x in late])
         m["late_n_sig_holm"] = str(sum(1 for p in late_adj if p < 0.05))
-        m["late_min_p_holm"] = f"{len(late) * 2 / 2 ** int(m['late_n_seeds']):.3f}"
+        m["late_min_p_holm"] = f"{fmt_fixed(len(late) * 2 / 2 ** int(m['late_n_seeds']), 3)}"
         for agg in ROBUST:
             k = agg.split()[0].lower().replace("-", "")
             mine = [x for x in late if x[0] == agg]
@@ -275,26 +297,24 @@ def strong_attacks(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                 if res:
                     sg["rows"] += 1
                     sg["rows_neg"] += res["mean_diff"] < 0
-                rej = data.con.execute(
-                    f"SELECT avg(attacker_rejection_rate) * 100 FROM runs WHERE {base}").fetchone()[0]
+                r32, r8 = _rejection(data, base)
                 rows.append([agg, f"{atk} {int(share * 100)}%", _ms(list(f32.values())),
                              _ms(list(i8.values())),
-                             f"{res['mean_diff']:+.2f}" if res else "n/a",
-                             _p(res["p_perm"]) if res else "n/a", _fmt(rej, 1) if rej is not None else "-"])
+                             f"{fmt_fixed(res['mean_diff'], 2, True)}" if res else "n/a",
+                             _p(res["p_perm"]) if res else "n/a", _rej_cell(r32, r8)])
                 key = f"{atk.lower()}{int(share * 100)}_{agg.split()[0].lower().replace('-', '')}"
                 if i8:
-                    m[f"sa_{key}_int8"] = f"{np.mean(list(i8.values())):.2f}"
+                    m[f"sa_{key}_int8"] = f"{fmt_fixed(np.mean(list(i8.values())), 2)}"
                 if f32:
-                    m[f"sa_{key}_f32"] = f"{np.mean(list(f32.values())):.2f}"
-                if rej is not None:
-                    m[f"sa_{key}_rej"] = f"{rej:.1f}"
+                    m[f"sa_{key}_f32"] = f"{fmt_fixed(np.mean(list(f32.values())), 2)}"
+                _rej_metrics(m, f"sa_{key}", r32, r8)
     for k, sg in signs.items():
         m[f"sa_{k}_n_neg"], m[f"sa_{k}_n_pos"], m[f"sa_{k}_n_tie"] = str(sg["neg"]), str(sg["pos"]), str(sg["tie"])
         m[f"sa_{k}_n_pairs"] = str(sg["neg"] + sg["pos"] + sg["tie"])
         m[f"sa_{k}_rows"], m[f"sa_{k}_rows_neg"] = str(sg["rows"]), str(sg["rows_neg"])
     return _tables("table_strong", ["Aggregator", "Attack", "Float32", "INT8", "Diff", "p",
-                                    "Multi-Krum rejection %"], rows,
-                   "1.5fr, 1fr, 1.3fr, 1.3fr, 0.7fr, 0.7fr, 1.3fr")
+                                    "Multi-Krum rejection % (Float32 / INT8)"], rows,
+                   "1.4fr, 0.9fr, 1.2fr, 1.2fr, 0.6fr, 0.6fr, 1.8fr")
 
 
 def alpha_sweep(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
@@ -307,8 +327,8 @@ def alpha_sweep(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
             "DESCRIBE partition_stats").fetchall()] else "") + " GROUP BY 1 ORDER BY 1").fetchall()} \
         if _has_table(data.con, "partition_stats") else {}
     for a, (c, s) in skew.items():
-        m[f"skew_a{a:g}_classes".replace(".", "p")] = f"{c:.1f}"
-        m[f"skew_a{a:g}_maxshare".replace(".", "p")] = f"{s * 100:.0f}"
+        m[f"skew_a{a:g}_classes".replace(".", "p")] = f"{fmt_fixed(c, 1)}"
+        m[f"skew_a{a:g}_maxshare".replace(".", "p")] = f"{fmt_fixed(s * 100, 0)}"
     rows = []
     for agg in AGGS:
         for atk, share in (("none", 0.0), ("sign-flip", 0.2), ("ALIE", 0.2)):
@@ -325,13 +345,13 @@ def alpha_sweep(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                 i8 = _seeds_acc(data, base + " AND wire_precision='INT8'")
                 res = _paired(i8, f32)
                 cells += [_fmt(float(np.mean(list(i8.values()))) if i8 else None),
-                          f"{res['mean_diff']:+.2f}" if res else "n/a"]
+                          f"{fmt_fixed(res['mean_diff'], 2, True)}" if res else "n/a"]
                 if i8:
                     key = f"al_{agg.split()[0].lower().replace('-', '')}_{atk.replace('-', '').lower()}_a{alpha:g}"
-                    m[key.replace(".", "p")] = f"{np.mean(list(i8.values())):.2f}"
+                    m[key.replace(".", "p")] = f"{fmt_fixed(np.mean(list(i8.values())), 2)}"
                     if res:
-                        m[key.replace(".", "p") + "_diff"] = f"{res['mean_diff']:+.2f}"
-                        m[key.replace(".", "p") + "_p"] = f"{res['p_perm']:.3f}"
+                        m[key.replace(".", "p") + "_diff"] = f"{fmt_fixed(res['mean_diff'], 2, True)}"
+                        m[key.replace(".", "p") + "_p"] = f"{fmt_fixed(res['p_perm'], 3)}"
                         m[key.replace(".", "p") + "_n"] = str(res["n"])
             rows.append([agg, _scen(atk, share)] + cells)
     header = ["Aggregator", "Setting", "a=0.1 INT8", "diff", "a=0.5 INT8", "diff", "a=1.0 INT8", "diff"]
@@ -343,7 +363,7 @@ def bit_width(data: Data, m: Dict[str, str], figure_dirs: List[Path]) -> Optiona
         return None
     precs = ["Float32", "INT8", "INT4", "Sign"]
     for p in precs:
-        m[f"bw_kb_{p.lower()}"] = f"{compression.payload_bytes(p, MLP_PARAMS) / 1024:.1f}"
+        m[f"bw_kb_{p.lower()}"] = f"{fmt_fixed(compression.payload_bytes(p, MLP_PARAMS) / 1024, 1)}"
     rows, plot = [], {}
     for agg in AGGS:
         for atk, share in (("none", 0.0), ("sign-flip", 0.2), ("ALIE", 0.2)):
@@ -357,7 +377,7 @@ def bit_width(data: Data, m: Dict[str, str], figure_dirs: List[Path]) -> Optiona
                 plot[(agg, atk, p)] = float(np.mean(vals)) if vals else np.nan
                 if vals:
                     key = f"bw_{agg.split()[0].lower().replace('-', '')}_{atk.replace('-', '').lower()}_{p.lower()}"
-                    m[key] = f"{np.mean(vals):.2f}"
+                    m[key] = f"{fmt_fixed(np.mean(vals), 2)}"
             rows.append([agg, _scen(atk, share)] + cells)
 
     fig, axes = plt.subplots(1, 3, figsize=(9.6, 3.2), dpi=300, sharey=True)
@@ -392,7 +412,7 @@ def cnn(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                avg(wall_clock_sec / num_rounds) FILTER (WHERE model = 'mlp' AND experiment_type <> 'tuning')
         FROM runs WHERE torch_threads = 2""").fetchone()
     if cost[0] and cost[1]:
-        m["cnn_cost_ratio"] = f"{cost[0] / cost[1]:.1f}"
+        m["cnn_cost_ratio"] = f"{fmt_fixed(cost[0] / cost[1], 1)}"
     rows = []
     for agg in AGGS:
         for atk, share in (("none", 0.0), ("sign-flip", 0.2), ("ALIE", 0.2)):
@@ -402,13 +422,13 @@ def cnn(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
             i8 = _seeds_acc(data, base + " AND wire_precision='INT8'")
             res = _paired(i8, f32)
             rows.append([agg, _scen(atk, share), _ms(list(f32.values())), _ms(list(i8.values())),
-                         f"{res['mean_diff']:+.2f}" if res else "n/a"])
+                         f"{fmt_fixed(res['mean_diff'], 2, True)}" if res else "n/a"])
             if i8:
                 m[f"cnn_{agg.split()[0].lower().replace('-', '')}_{atk.replace('-', '').lower()}_int8"] = \
-                    f"{np.mean(list(i8.values())):.2f}"
+                    f"{fmt_fixed(np.mean(list(i8.values())), 2)}"
             if f32:
                 m[f"cnn_{agg.split()[0].lower().replace('-', '')}_{atk.replace('-', '').lower()}_f32"] = \
-                    f"{np.mean(list(f32.values())):.2f}"
+                    f"{fmt_fixed(np.mean(list(f32.values())), 2)}"
     return _tables("table_cnn", ["Aggregator", "Setting", "Float32", "INT8", "Diff"], rows,
                    "1.6fr, 1.2fr, 1.4fr, 1.4fr, 0.8fr")
 
@@ -434,20 +454,20 @@ def long_run(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                 gains.append(at[150] - at[50])
                 late.append(at[150] - at[100])
                 rows.append([agg, _scen(atk, share), prec, _fmt(at.get(50)), _fmt(at.get(100)),
-                             _fmt(at[150]), f"{at[150] - at[50]:+.2f}", f"{at[150] - at[100]:+.2f}"])
+                             _fmt(at[150]), f"{fmt_fixed(at[150] - at[50], 2, True)}", f"{fmt_fixed(at[150] - at[100], 2, True)}"])
     if not rows:
         return None
-    m["long_gain_min"] = f"{min(gains):+.2f}"
-    m["long_gain_max"] = f"{max(gains):+.2f}"
-    m["long_late_min"] = f"{min(late):+.2f}"
-    m["long_late_max"] = f"{max(late):+.2f}"
+    m["long_gain_min"] = f"{fmt_fixed(min(gains), 2, True)}"
+    m["long_gain_max"] = f"{fmt_fixed(max(gains), 2, True)}"
+    m["long_late_min"] = f"{fmt_fixed(min(late), 2, True)}"
+    m["long_late_max"] = f"{fmt_fixed(max(late), 2, True)}"
     # INT8 minus Float32 at round 150, paired by seed, Multi-Krum under sign-flip.
     for agg in ROBUST:
         base = (f"experiment_type='long_run' AND aggregator='{agg}' AND attack='sign-flip'")
         res = _paired(_seeds_acc(data, base + " AND wire_precision='INT8'"),
                       _seeds_acc(data, base + " AND wire_precision='Float32'"))
         if res:
-            m[f"long_diff_{agg.split()[0].lower().replace('-', '')}"] = f"{res['mean_diff']:+.2f}"
+            m[f"long_diff_{agg.split()[0].lower().replace('-', '')}"] = f"{fmt_fixed(res['mean_diff'], 2, True)}"
     return _tables("table_long", ["Aggregator", "Setting", "Wire", "Round 50", "Round 100",
                                   "Round 150", "Gain 50 to 150", "Gain 100 to 150"], rows,
                    "1.4fr, 1fr, 0.8fr, 0.8fr, 0.8fr, 0.8fr, 1fr, 1fr")
@@ -461,16 +481,16 @@ def tuning(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
         FROM runs WHERE experiment_type='tuning' GROUP BY 1, 2, 3 ORDER BY 4 DESC""").fetchall()
     rows = []
     for rank, (lr, mom, bs, mean, sd, n) in enumerate(res, start=1):
-        rows.append([str(rank), f"{lr:g}", f"{mom:g}", str(bs), f"{mean:.2f} +- {(sd or 0):.2f}", str(n)])
+        rows.append([str(rank), f"{lr:g}", f"{mom:g}", str(bs), f"{fmt_fixed(mean, 2)} +- {fmt_fixed((sd or 0), 2)}", str(n)])
         if (lr, mom, bs) == (0.05, 0.9, 128):
-            m["tune_default_rank"], m["tune_default_acc"] = str(rank), f"{mean:.2f}"
+            m["tune_default_rank"], m["tune_default_acc"] = str(rank), f"{fmt_fixed(mean, 2)}"
     best = res[0]
     m["tune_n_configs"] = str(len(res))
     m["tune_best"] = f"lr {best[0]:g}, momentum {best[1]:g}, batch {best[2]}"
-    m["tune_best_acc"] = f"{best[3]:.2f}"
+    m["tune_best_acc"] = f"{fmt_fixed(best[3], 2)}"
     m["tune_seeds"] = str(res[0][5])
     if "tune_default_acc" in m:
-        m["tune_gap"] = f"{best[3] - float(m['tune_default_acc']):.2f}"
+        m["tune_gap"] = f"{fmt_fixed(best[3] - float(m['tune_default_acc']), 2)}"
     return _tables("table_tuning", ["Rank", "lr", "Momentum", "Batch", "Validation acc", "Seeds"],
                    rows, "0.6fr, 0.7fr, 1fr, 0.8fr, 1.6fr, 0.7fr")
 
@@ -495,13 +515,13 @@ def cifar10(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
     kb8 = data.con.execute("SELECT avg(bytes_per_client_round) / 1024 FROM runs WHERE experiment_type='cifar10' "
                            "AND wire_precision='INT8' AND attack='none'").fetchone()[0]
     if kb and kb8:
-        m["cifar_kb_f32"], m["cifar_kb_int8"] = f"{kb:.1f}", f"{kb8:.1f}"
+        m["cifar_kb_f32"], m["cifar_kb_int8"] = f"{fmt_fixed(kb, 1)}", f"{fmt_fixed(kb8, 1)}"
     cost = data.con.execute("""
         SELECT avg(wall_clock_sec / num_rounds) FILTER (WHERE experiment_type = 'cifar10'),
                avg(wall_clock_sec / num_rounds) FILTER (WHERE experiment_type = 'cnn')
         FROM runs WHERE torch_threads = 2""").fetchone()
     if cost[0] and cost[1]:
-        m["cifar_cost_ratio"] = f"{cost[0] / cost[1]:.1f}"
+        m["cifar_cost_ratio"] = f"{fmt_fixed(cost[0] / cost[1], 1)}"
     rows, robust_diffs = [], []
     for agg in AGGS:
         for atk, share in SCENARIOS_3:
@@ -511,26 +531,26 @@ def cifar10(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
             i8 = _seeds_acc(data, base + " AND wire_precision='INT8'")
             res = _paired(i8, f32)
             rows.append([agg, _scen(atk, share), _ms(list(f32.values())), _ms(list(i8.values())),
-                         f"{res['mean_diff']:+.2f}" if res else "n/a", _p(res["p_perm"]) if res else "n/a"])
+                         f"{fmt_fixed(res['mean_diff'], 2, True)}" if res else "n/a", _p(res["p_perm"]) if res else "n/a"])
             k = _key(agg, atk)
             if i8:
-                m[f"cifar_{k}_int8"] = f"{np.mean(list(i8.values())):.2f}"
+                m[f"cifar_{k}_int8"] = f"{fmt_fixed(np.mean(list(i8.values())), 2)}"
             if f32:
-                m[f"cifar_{k}_f32"] = f"{np.mean(list(f32.values())):.2f}"
+                m[f"cifar_{k}_f32"] = f"{fmt_fixed(np.mean(list(f32.values())), 2)}"
             if res:
-                m[f"cifar_{k}_diff"] = f"{res['mean_diff']:+.2f}"
+                m[f"cifar_{k}_diff"] = f"{fmt_fixed(res['mean_diff'], 2, True)}"
                 m[f"cifar_{k}_p"] = _p(res["p_perm"])
                 if agg != "FedAvg":
                     robust_diffs.append((abs(res["mean_diff"]), agg, _scen(atk, share), res["mean_diff"],
                                          res["p_perm"]))
     if robust_diffs:
         top = max(robust_diffs)
-        m["cifar_max_abs_robust"] = f"{top[0]:.2f}"
+        m["cifar_max_abs_robust"] = f"{fmt_fixed(top[0], 2)}"
         m["cifar_max_abs_case"] = f"{top[1]}, {top[2]}"
         m["cifar_n_robust"] = str(len(robust_diffs))
         m["cifar_n_over_margin"] = str(sum(1 for d in robust_diffs if d[0] > EQUIV_MARGIN))
         m["cifar_n_neg"] = str(sum(1 for d in robust_diffs if d[3] < 0))
-        m["cifar_min_p"] = f"{2 / 2 ** int(m['cifar_seeds']):.3f}"
+        m["cifar_min_p"] = f"{fmt_fixed(2 / 2 ** int(m['cifar_seeds']), 3)}"
         holm_c = stats.holm([d[4] for d in robust_diffs])
         m["cifar_n_sig_holm"] = str(sum(1 for p_ in holm_c if p_ < 0.05))
         m["cifar_n_sig_raw"] = str(sum(1 for d in robust_diffs if d[4] < 0.05))
@@ -562,27 +582,27 @@ def tuned(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                          _fmt(float(np.mean(list(o32.values())))) if o32 else "n/a",
                          _fmt(float(np.mean(list(o8.values())))) if o8 else "n/a",
                          _ms(list(n32.values())), _ms(list(n8.values())),
-                         f"{res['mean_diff']:+.2f}" if res else "n/a",
+                         f"{fmt_fixed(res['mean_diff'], 2, True)}" if res else "n/a",
                          _p(res["p_perm"]) if res else "n/a"])
             k = _key(agg, atk)
             if n8:
-                m[f"tuned_{k}_int8"] = f"{np.mean(list(n8.values())):.2f}"
+                m[f"tuned_{k}_int8"] = f"{fmt_fixed(np.mean(list(n8.values())), 2)}"
             if n32:
-                m[f"tuned_{k}_f32"] = f"{np.mean(list(n32.values())):.2f}"
+                m[f"tuned_{k}_f32"] = f"{fmt_fixed(np.mean(list(n32.values())), 2)}"
             if o32 and n32:
-                m[f"tuned_{k}_gain"] = f"{np.mean(list(n32.values())) - np.mean(list(o32.values())):+.2f}"
+                m[f"tuned_{k}_gain"] = f"{fmt_fixed(np.mean(list(n32.values())) - np.mean(list(o32.values())), 2, True)}"
                 if agg != "FedAvg" or atk != "sign-flip":
                     gains.append(np.mean(list(n32.values())) - np.mean(list(o32.values())))
             if res:
-                m[f"tuned_{k}_diff"] = f"{res['mean_diff']:+.2f}"
+                m[f"tuned_{k}_diff"] = f"{fmt_fixed(res['mean_diff'], 2, True)}"
                 m[f"tuned_{k}_p"] = _p(res["p_perm"])
                 if agg != "FedAvg":
                     robust_diffs.append((abs(res["mean_diff"]), agg, _scen(atk, share), res["mean_diff"]))
     if gains:
-        m["tuned_gain_min"], m["tuned_gain_max"] = f"{min(gains):+.2f}", f"{max(gains):+.2f}"
+        m["tuned_gain_min"], m["tuned_gain_max"] = f"{fmt_fixed(min(gains), 2, True)}", f"{fmt_fixed(max(gains), 2, True)}"
     if robust_diffs:
         top = max(robust_diffs)
-        m["tuned_max_abs_robust"] = f"{top[0]:.2f}"
+        m["tuned_max_abs_robust"] = f"{fmt_fixed(top[0], 2)}"
         m["tuned_max_abs_case"] = f"{top[1]}, {top[2]}"
         m["tuned_coord_n_neg"] = str(sum(1 for d in robust_diffs if d[1] == "Coordinate median" and d[3] < 0))
         m["tuned_coord_n"] = str(sum(1 for d in robust_diffs if d[1] == "Coordinate median"))
@@ -608,13 +628,13 @@ def clean_assumed_f(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
             i8 = _seeds_acc(data, where + " AND wire_precision='INT8'")
             res = _paired(i8, f32)
             rows.append([agg, str(f), str(len(f32)), _ms(list(f32.values())), _ms(list(i8.values())),
-                         f"{res['mean_diff']:+.3f}" if res else "n/a",
-                         f"[{res['ci_low']:+.2f}, {res['ci_high']:+.2f}]" if res else "n/a",
+                         f"{fmt_fixed(res['mean_diff'], 3, True)}" if res else "n/a",
+                         f"[{fmt_fixed(res['ci_low'], 2, True)}, {fmt_fixed(res['ci_high'], 2, True)}]" if res else "n/a",
                          _p(res["p_perm"]) if res else "n/a"])
             if f32:
-                m[f"caf_{k}_f{f}_f32"] = f"{np.mean(list(f32.values())):.2f}"
+                m[f"caf_{k}_f{f}_f32"] = f"{fmt_fixed(np.mean(list(f32.values())), 2)}"
             if res:
-                m[f"caf_{k}_f{f}_diff"] = f"{res['mean_diff']:+.3f}"
+                m[f"caf_{k}_f{f}_diff"] = f"{fmt_fixed(res['mean_diff'], 3, True)}"
                 m[f"caf_{k}_f{f}_p"] = _p(res["p_perm"])
         base = _seeds_acc(data, f"experiment_type='grid' AND aggregator='{agg}' AND attack='none' "
                                 f"AND wire_precision='Float32'")
@@ -622,7 +642,7 @@ def clean_assumed_f(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
                               f"AND wire_precision='Float32'")
         res = _paired(f6, base)
         if res:
-            m[f"caf_{k}_cost6"] = f"{res['mean_diff']:+.2f}"
+            m[f"caf_{k}_cost6"] = f"{fmt_fixed(res['mean_diff'], 2, True)}"
     m["caf_seeds"] = str(data.con.execute(
         "SELECT count(DISTINCT seed) FROM runs WHERE experiment_type='clean_assumed_f'").fetchone()[0])
     return _tables("table_assumed_f", ["Aggregator", "Assumed f", "n", "Float32", "INT8", "Diff",
@@ -637,7 +657,7 @@ def attack_calibration(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str
     clean = data.con.execute(
         "SELECT avg(final_accuracy) FROM runs WHERE experiment_type='grid' AND aggregator='FedAvg' "
         "AND attack='none' AND wire_precision='Float32' AND seed BETWEEN 0 AND 4").fetchone()[0]
-    m["cal_clean"], m["cal_threshold"] = f"{clean:.2f}", f"{clean - 10:.2f}"
+    m["cal_clean"], m["cal_threshold"] = f"{fmt_fixed(clean, 2)}", f"{fmt_fixed(clean - 10, 2)}"
     res = data.con.execute("""
         SELECT attack, attacker_share,
                CASE WHEN attack = 'ALIE' THEN alie_z_scale ELSE ipm_epsilon END AS strength,
@@ -651,12 +671,12 @@ def attack_calibration(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str
     for atk, share, strength, mean, n in res:
         pick = chosen.get((atk, round(share, 2))) == strength
         label = f"z x {strength:g}" if atk == "ALIE" else f"eps {strength:g}"
-        rows.append([atk, f"{int(round(share * 100))}%", label, str(n), f"{mean:.2f}",
-                     f"{mean - clean:+.2f}", "chosen" if pick else ""])
+        rows.append([atk, f"{int(round(share * 100))}%", label, str(n), f"{fmt_fixed(mean, 2)}",
+                     f"{fmt_fixed(mean - clean, 2, True)}", "chosen" if pick else ""])
         if pick:
             k = f"{atk.lower()}{int(round(share * 100))}"
             m[f"cal_{k}_strength"] = f"{strength:g}"
-            m[f"cal_{k}_acc"] = f"{mean:.2f}"
+            m[f"cal_{k}_acc"] = f"{fmt_fixed(mean, 2)}"
             m[f"cal_{k}_met"] = "yes" if mean <= clean - 10 else "no"
     return _tables("table_calibration", ["Attack", "Share", "Strength", "n", "FedAvg Float32",
                                          "Minus clean", "Used"], rows,
@@ -682,28 +702,26 @@ def calibrated_attacks(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str
             f32 = _seeds_acc(data, base + " AND wire_precision='Float32'")
             i8 = _seeds_acc(data, base + " AND wire_precision='INT8'")
             res = _paired(i8, f32)
-            rej = data.con.execute(f"SELECT avg(attacker_rejection_rate) * 100 FROM runs WHERE {base} "
-                                   "AND attacker_rejection_rate IS NOT NULL").fetchone()[0]
+            r32, r8 = _rejection(data, base)
             rows.append([label, agg, _ms(list(f32.values())), _ms(list(i8.values())),
-                         f"{res['mean_diff']:+.2f}" if res else "n/a", _p(res["p_perm"]) if res else "n/a",
-                         _fmt(rej, 1) if rej is not None else "-"])
+                         f"{fmt_fixed(res['mean_diff'], 2, True)}" if res else "n/a", _p(res["p_perm"]) if res else "n/a",
+                         _rej_cell(r32, r8)])
             k = f"{atk.lower()}{int(round(share * 100))}_{agg.split()[0].lower().replace('-', '')}"
-            m[f"ca_{k}_f32"] = f"{np.mean(list(f32.values())):.2f}"
-            m[f"ca_{k}_int8"] = f"{np.mean(list(i8.values())):.2f}"
+            m[f"ca_{k}_f32"] = f"{fmt_fixed(np.mean(list(f32.values())), 2)}"
+            m[f"ca_{k}_int8"] = f"{fmt_fixed(np.mean(list(i8.values())), 2)}"
             if res:
-                m[f"ca_{k}_diff"] = f"{res['mean_diff']:+.2f}"
+                m[f"ca_{k}_diff"] = f"{fmt_fixed(res['mean_diff'], 2, True)}"
                 m[f"ca_{k}_p"] = _p(res["p_perm"])
                 if agg == "Coordinate median":
                     cm_n += 1
                     cm_neg += res["mean_diff"] < 0
-            if rej is not None:
-                m[f"ca_{k}_rej"] = f"{rej:.1f}"
+            _rej_metrics(m, f"ca_{k}", r32, r8)
     m["ca_seeds"] = str(data.con.execute(
         "SELECT count(DISTINCT seed) FROM runs WHERE experiment_type='calibrated_attacks'").fetchone()[0])
     m["ca_cm_n_neg"], m["ca_cm_n"] = str(cm_neg), str(cm_n)
     return _tables("table_calibrated", ["Attack", "Aggregator", "Float32", "INT8", "Diff", "p",
-                                        "Multi-Krum rejection %"], rows,
-                   "1.5fr, 1.4fr, 1.2fr, 1.2fr, 0.6fr, 0.6fr, 1.1fr")
+                                        "Multi-Krum rejection % (Float32 / INT8)"], rows,
+                   "1.3fr, 1.6fr, 1.1fr, 1.1fr, 0.55fr, 0.55fr, 1.6fr")
 
 
 def weighted_fedavg(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
@@ -718,17 +736,17 @@ def weighted_fedavg(data: Data, m: Dict[str, str]) -> Optional[Tuple[str, str]]:
         u = _seeds_acc(data, "experiment_type='grid' AND " + cond)
         res = _paired(w, u)
         rows.append([_scen(atk, share), _ms(list(u.values())), _ms(list(w.values())),
-                     f"{res['mean_diff']:+.2f}" if res else "n/a",
-                     f"[{res['ci_low']:+.2f}, {res['ci_high']:+.2f}]" if res else "n/a",
+                     f"{fmt_fixed(res['mean_diff'], 2, True)}" if res else "n/a",
+                     f"[{fmt_fixed(res['ci_low'], 2, True)}, {fmt_fixed(res['ci_high'], 2, True)}]" if res else "n/a",
                      _p(res["p_perm"]) if res else "n/a"])
         k = "none" if atk == "none" else f"{atk.replace('-', '').lower()}{int(round(share * 100))}"
         if res:
-            m[f"wf_{k}_diff"] = f"{res['mean_diff']:+.2f}"
+            m[f"wf_{k}_diff"] = f"{fmt_fixed(res['mean_diff'], 2, True)}"
             m[f"wf_{k}_p"] = _p(res["p_perm"])
         if w:
-            m[f"wf_{k}_w"] = f"{np.mean(list(w.values())):.2f}"
+            m[f"wf_{k}_w"] = f"{fmt_fixed(np.mean(list(w.values())), 2)}"
         if u:
-            m[f"wf_{k}_u"] = f"{np.mean(list(u.values())):.2f}"
+            m[f"wf_{k}_u"] = f"{fmt_fixed(np.mean(list(u.values())), 2)}"
     m["wf_seeds"] = str(data.con.execute(
         "SELECT count(DISTINCT seed) FROM runs WHERE experiment_type='weighted_fedavg'").fetchone()[0])
     return _tables("table_weighted", ["Setting", "Unweighted", "Weighted", "Diff", "95% CI", "p"], rows,

@@ -3,8 +3,10 @@
 # added later for tighter confidence intervals, and seeds 10-19 in December 2026.
 # Runs are keyed by a config hash, so extending a seed list only runs the new seeds.
 #
-# Analysis plan, fixed on 2026-12-09 before seeds 10-19 and the experiments below
-# clean_assumed_f were run:
+# Analysis plan, fixed on 2026-12-09 before any of the December runs: the 2-thread
+# reruns, grid and wrong-f seeds 10-19, cifar10 seeds 3-9, clean_assumed_f,
+# attack_calibration, calibrated_attacks and weighted_fedavg. It was committed
+# together with those results on 2026-12-10.
 # - Primary comparison: INT8 minus Float32 final accuracy, paired by seed, main grid,
 #   seeds 0-19, for the three robust aggregators (21 settings).
 # - Significance: exact two-sided sign-flip permutation test, Holm correction over all

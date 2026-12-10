@@ -15,10 +15,25 @@ quantile is found by bisection on a numerically integrated t density.
 from __future__ import annotations
 
 import math
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Dict, List, Sequence
 
 import numpy as np
 
+
+
+def fmt_fixed(x: float, digits: int, sign: bool = False) -> str:
+    """Formats x with a fixed number of decimals, rounding halves up.
+
+    The value is first rounded to 9 decimals, so float noise cannot decide a tie:
+    a mean of 37.335 computed as 37.334999999999994 and one computed as 37.335000000000001
+    both print as 37.34. Every report number goes through this function.
+    """
+    x = float(x)
+    if not math.isfinite(x):
+        return f"{x:{'+' if sign else ''}.{digits}f}"
+    d = Decimal(repr(round(x, 9))).quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP)
+    return format(d, "+f" if sign else "f")
 
 def _t_pdf(x: float, df: float) -> float:
     c = math.lgamma((df + 1) / 2) - math.lgamma(df / 2) - 0.5 * math.log(df * math.pi)

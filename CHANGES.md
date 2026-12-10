@@ -22,6 +22,10 @@ Work on branch `fix/simulation-study-audit`, based on commit 8bc3565, after a se
 | Docstrings and command-line help | "edge" is removed where it described the simulated clients. The project name EdgeFed-Bench and the repository address stay the same. |
 | report/edgefed_bench_v2.pdf, results/test_run.txt | No longer kept in the repository. Run the tests with `python -m unittest discover tests`. |
 | report/edgefed_bench_v2.typ | Taken out of the repository while the text is reviewed. The tables, metrics and figures it uses (`report/tables.typ`, `report/metrics.typ`, `report/figures/`) stay. |
+| experiments/stats.py, experiments/extended_analysis.py, experiments/make_report_assets.py | Every report number is formatted by one function that rounds halves up after rounding to 9 decimals, so a mean of exactly 37.335 prints as 37.34 in every table. Before, SQL and NumPy means of the same runs could round to different last digits (37.34 in Tables 1 and 2, 37.33 in Table 5). Values that sit exactly on a tie, such as p = 0.0625, now print as 0.063. |
+| experiments/extended_analysis.py, README.md | Multi-Krum rejection rates in the ALIE/IPM tables are given separately for Float32 and INT8. Before, one column averaged both precisions. |
+| engine/adversary.py | Docstrings now say that the ALIE z follows Algorithm 3 of arXiv:1902.06156v1 (the NeurIPS version uses (N - f - s) / (N - f), which gives a smaller z), and that ALIE and IPM use the updates of all N clients as the server receives them (after wire encoding in quantized runs). No change to behaviour. |
+| experiments/config.yaml | The analysis-plan comment lists the runs made after it was written and says it was committed together with their results. |
 
 The work below was done on branch `fix/audit-bugs`, based on commit e516f09. The first two rounds were committed as 0f4a9f4, the third as 556f60e and the fourth as c2914fb. The branch was merged into `main` through pull request #1 (merge commit 9cea81f). Later fixes went straight to `main`.
 

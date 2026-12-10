@@ -24,6 +24,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from experiments import extended_analysis
+from experiments.stats import fmt_fixed
 
 
 # Serif text to match the report body. Titles go in the report captions, not the figures.
@@ -210,7 +211,7 @@ def build_table_1_robustness(con: duckdb.DuckDBPyConnection) -> Tuple[str, str]:
         ORDER BY aggregator;
     """).fetchall()
 
-    clean_map = {r[0]: f"{r[1]:.2f} +- {r[2]:.2f}%" for r in clean_rows}
+    clean_map = {r[0]: f"{fmt_fixed(r[1], 2)} +- {fmt_fixed(r[2], 2)}%" for r in clean_rows}
 
     att_rows = con.execute("""
         SELECT
@@ -243,7 +244,7 @@ def build_table_1_robustness(con: duckdb.DuckDBPyConnection) -> Tuple[str, str]:
 
     att_dict = defaultdict(dict)
     for atk, sh, agg, m_acc, s_acc in att_rows:
-        att_dict[(atk, sh)][agg] = f"{m_acc:.2f} +- {s_acc:.2f}%"
+        att_dict[(atk, sh)][agg] = f"{fmt_fixed(m_acc, 2)} +- {fmt_fixed(s_acc, 2)}%"
 
     keys = sorted(list(att_dict.keys()), key=lambda x: (x[0], x[1]))
     for atk, sh in keys:
@@ -301,20 +302,20 @@ def build_table_2_precision_comparison(con: duckdb.DuckDBPyConnection) -> Tuple[
         if not f32 or not i8:
             continue
 
-        f32_str = f"{f32['mean']:.2f} +- {f32['std']:.2f}%"
-        int8_str = f"{i8['mean']:.2f} +- {i8['std']:.2f}%"
+        f32_str = f"{fmt_fixed(f32['mean'], 2)} +- {fmt_fixed(f32['std'], 2)}%"
+        int8_str = f"{fmt_fixed(i8['mean'], 2)} +- {fmt_fixed(i8['std'], 2)}%"
         delta = i8["mean"] - f32["mean"]
-        delta_str = f"{delta:+.2f}%"
+        delta_str = f"{fmt_fixed(delta, 2, True)}%"
 
         kb_f32 = f32["kb"]
         kb_int8 = i8["kb"]
         cut_pct = (1.0 - (kb_int8 / kb_f32)) * 100.0
 
         md_lines.append(
-            f"| {agg} | {f32_str} | {int8_str} | {delta_str} | {kb_f32:.1f} KiB | {kb_int8:.1f} KiB | -{cut_pct:.1f}% |"
+            f"| {agg} | {f32_str} | {int8_str} | {delta_str} | {fmt_fixed(kb_f32, 1)} KiB | {fmt_fixed(kb_int8, 1)} KiB | -{fmt_fixed(cut_pct, 1)}% |"
         )
         typ_rows.append(
-            f"  [{agg}], [{f32_str}], [{int8_str}], [{delta_str}], [{kb_f32:.1f} KiB], [{kb_int8:.1f} KiB], [-{cut_pct:.1f}%],"
+            f"  [{agg}], [{f32_str}], [{int8_str}], [{delta_str}], [{fmt_fixed(kb_f32, 1)} KiB], [{fmt_fixed(kb_int8, 1)} KiB], [-{fmt_fixed(cut_pct, 1)}%],"
         )
 
     typst_table = (
@@ -345,7 +346,7 @@ def build_table_5_wrong_f(con: duckdb.DuckDBPyConnection) -> Tuple[str, str]:
 
     val_map = defaultdict(dict)
     for af, agg, m_acc, s_acc in rows:
-        val_map[af][agg] = f"{m_acc:.2f} +- {s_acc:.2f}%"
+        val_map[af][agg] = f"{fmt_fixed(m_acc, 2)} +- {fmt_fixed(s_acc, 2)}%"
 
     md_lines = [
         "| Assumed f | Assumed Ratio (f/N) | Multi-Krum Final Acc | Trimmed Mean Final Acc | Setting |",
@@ -373,7 +374,7 @@ def build_table_5_wrong_f(con: duckdb.DuckDBPyConnection) -> Tuple[str, str]:
     for af in assumed_list:
         mk_str = val_map[af].get("Multi-Krum", "N/A")
         tm_str = val_map[af].get("Trimmed mean", "N/A")
-        ratio_str = f"{af}/20 ({af/20.0*100:.0f}%)"
+        ratio_str = f"{af}/20 ({fmt_fixed(af/20.0*100, 0)}%)"
         note = wrong_f_note(af)
         md_lines.append(f"| {af} | {ratio_str} | {mk_str} | {tm_str} | {note} |")
         typ_rows.append(f"  [{af}], [{ratio_str}], [{mk_str}], [{tm_str}], [{note}],")
@@ -439,8 +440,8 @@ def build_table_6_multikrum_dynamics(con: duckdb.DuckDBPyConnection) -> Tuple[st
     ]
 
     for atk, sh, prec, m_att, s_att, m_hon, s_hon in rows:
-        att_str = f"{m_att:.2f} +- {s_att:.2f}%"
-        hon_str = f"{m_hon:.2f} +- {s_hon:.2f}%"
+        att_str = f"{fmt_fixed(m_att, 2)} +- {fmt_fixed(s_att, 2)}%"
+        hon_str = f"{fmt_fixed(m_hon, 2)} +- {fmt_fixed(s_hon, 2)}%"
         md_lines.append(f"| {atk} | {sh}% | {prec} | {att_str} | {hon_str} |")
         typ_rows.append(f"  [{atk}], [{sh}%], [{prec}], [{att_str}], [{hon_str}],")
 
@@ -524,13 +525,13 @@ def extract_prose_metrics(con: duckdb.DuckDBPyConnection) -> Dict[str, str]:
     b8 = one("SELECT AVG(bytes_per_client_round) FROM runs WHERE experiment_type='grid' AND wire_precision='INT8'")[0]
     out["f32_bytes"] = f"{b32:,.0f}"
     out["int8_bytes"] = f"{b8:,.0f}"
-    out["f32_kb"] = f"{b32 / 1024:.1f}"
-    out["int8_kb"] = f"{b8 / 1024:.1f}"
-    out["savings"] = f"{(1 - b8 / b32) * 100:.1f}"
+    out["f32_kb"] = f"{fmt_fixed(b32 / 1024, 1)}"
+    out["int8_kb"] = f"{fmt_fixed(b8 / 1024, 1)}"
+    out["savings"] = f"{fmt_fixed((1 - b8 / b32) * 100, 1)}"
     t32 = one("SELECT AVG(total_uplink_bytes) FROM runs WHERE experiment_type='grid' AND wire_precision='Float32'")[0]
     t8 = one("SELECT AVG(total_uplink_bytes) FROM runs WHERE experiment_type='grid' AND wire_precision='INT8'")[0]
-    out["total_mb_f32"] = f"{t32 / 2**20:.1f}"
-    out["total_mb_int8"] = f"{t8 / 2**20:.1f}"
+    out["total_mb_f32"] = f"{fmt_fixed(t32 / 2**20, 1)}"
+    out["total_mb_int8"] = f"{fmt_fixed(t8 / 2**20, 1)}"
     for key, (agg, atk, sh) in {
         "mk20": ("Multi-Krum", "sign-flip", 0.2), "mk30": ("Multi-Krum", "sign-flip", 0.3),
         "tm20": ("Trimmed mean", "sign-flip", 0.2), "tm30": ("Trimmed mean", "sign-flip", 0.3),
@@ -538,23 +539,23 @@ def extract_prose_metrics(con: duckdb.DuckDBPyConnection) -> Dict[str, str]:
         "fa20": ("FedAvg", "sign-flip", 0.2),
     }.items():
         m, sd = ms(agg, atk, sh)
-        out[key] = f"{m:.2f}"
-        out[key + "_sd"] = f"{sd:.2f}"
+        out[key] = f"{fmt_fixed(m, 2)}"
+        out[key + "_sd"] = f"{fmt_fixed(sd, 2)}"
     m32, sd32 = ms("Multi-Krum", "sign-flip", 0.2, prec="Float32")
-    out["mk20_f32"] = f"{m32:.2f}"
-    out["mk20_f32_sd"] = f"{sd32:.2f}"
+    out["mk20_f32"] = f"{fmt_fixed(m32, 2)}"
+    out["mk20_f32_sd"] = f"{fmt_fixed(sd32, 2)}"
     for agg, tag in (("Multi-Krum", "mk"), ("Trimmed mean", "tm")):
         for f in (2, 4, 6, 8):
             m, sd = wf(agg, f)
-            out[f"{tag}_wf{f}"] = f"{m:.2f}"
-            out[f"{tag}_wf{f}_sd"] = f"{sd:.2f}"
+            out[f"{tag}_wf{f}"] = f"{fmt_fixed(m, 2)}"
+            out[f"{tag}_wf{f}_sd"] = f"{fmt_fixed(sd, 2)}"
     g = one("SELECT MIN(attacker_rejection_rate), MAX(attacker_rejection_rate) FROM runs WHERE experiment_type='grid' AND aggregator='Multi-Krum' AND attack='Gaussian'")
     s = one("SELECT MIN(attacker_rejection_rate), MAX(attacker_rejection_rate) FROM runs WHERE experiment_type='grid' AND aggregator='Multi-Krum' AND attack='sign-flip'")
-    out["rej_gauss_min"] = f"{g[0] * 100:.1f}"
-    out["rej_sf_min_run"] = f"{s[0] * 100:.1f}"
+    out["rej_gauss_min"] = f"{fmt_fixed(g[0] * 100, 1)}"
+    out["rej_sf_min_run"] = f"{fmt_fixed(s[0] * 100, 1)}"
     sf = con.execute("SELECT attacker_share, AVG(attacker_rejection_rate) FROM runs WHERE experiment_type='grid' AND aggregator='Multi-Krum' AND attack='sign-flip' GROUP BY 1").fetchall()
-    out["rej_sf_min"] = f"{min(v for _, v in sf) * 100:.1f}"
-    out["rej_sf_max"] = f"{max(v for _, v in sf) * 100:.1f}"
+    out["rej_sf_min"] = f"{fmt_fixed(min(v for _, v in sf) * 100, 1)}"
+    out["rej_sf_max"] = f"{fmt_fixed(max(v for _, v in sf) * 100, 1)}"
     return out
 
 
@@ -606,16 +607,16 @@ def extended_findings_md(m: Dict[str, str]) -> str:
             f'- **Mechanism (Multi-Krum, 20% sign-flip):** the INT8 error of an honest update has L2 norm '
             f'{m["mech_signflip_int8_err"]}, against {m["mech_signflip_int8_pair"]} between two honest updates and '
             f'{m["mech_signflip_int8_att"]} between an honest and an attacker update.')
-    if "sa_ipm30_multikrum_rej" in m:
+    if "sa_ipm30_multikrum_rej_f32" in m:
         out.append(
-            f'- **ALIE and IPM at their published strengths (5 seeds):** Multi-Krum rejected {m["sa_alie30_multikrum_rej"]}% of ALIE and '
-            f'{m["sa_ipm30_multikrum_rej"]}% of IPM updates at 30%. Under 30% IPM it ends at '
+            f'- **ALIE and IPM at their published strengths (5 seeds):** Multi-Krum rejected {m["sa_alie30_multikrum_rej_f32"]}% (Float32) and {m["sa_alie30_multikrum_rej_int8"]}% (INT8) of ALIE and '
+            f'{m["sa_ipm30_multikrum_rej_f32"]}% and {m["sa_ipm30_multikrum_rej_int8"]}% of IPM updates at 30%. Under 30% IPM it ends at '
             f'{m["sa_ipm30_multikrum_int8"]}% (INT8), below FedAvg at {m["sa_ipm30_fedavg_int8"]}%.')
     if "ca_alie30_multikrum_f32" in m:
         out.append(
             f'- **ALIE and IPM at calibrated strengths ({m["ca_seeds"]} seeds, Float32):** at 30% ALIE (z x '
             f'{m["cal_alie30_strength"]}) FedAvg ends at {m["ca_alie30_fedavg_f32"]}% and Multi-Krum at '
-            f'{m["ca_alie30_multikrum_f32"]}% (rejection {m["ca_alie30_multikrum_rej"]}%). At 20% IPM (epsilon '
+            f'{m["ca_alie30_multikrum_f32"]}% (rejection {m["ca_alie30_multikrum_rej_f32"]}%). At 20% IPM (epsilon '
             f'{m["cal_ipm20_strength"]}) FedAvg ends at {m["ca_ipm20_fedavg_f32"]}%, Multi-Krum at '
             f'{m["ca_ipm20_multikrum_f32"]}%, coordinate median at {m["ca_ipm20_coordinate_f32"]}% and trimmed mean at '
             f'{m["ca_ipm20_trimmed_f32"]}%. INT8 is lower for coordinate median in {m["ca_cm_n_neg"]} of '
@@ -628,7 +629,7 @@ def extended_findings_md(m: Dict[str, str]) -> str:
     if "al_coordinate_none_a0p1_diff" in m:
         n_al = int(m["al_coordinate_none_a0p1_n"])
         floor = ", the smallest p possible with that many seeds" \
-            if m["al_coordinate_none_a0p1_p"] == f"{2 / 2 ** n_al:.3f}" else ""
+            if m["al_coordinate_none_a0p1_p"] == f"{fmt_fixed(2 / 2 ** n_al, 3)}" else ""
         out.append(
             f'- **Strong label skew (alpha 0.1):** in clean runs, coordinate median with INT8 ends at '
             f'{m["al_coordinate_none_a0p1"]}%; INT8 minus Float32 is {m["al_coordinate_none_a0p1_diff"]} points '
