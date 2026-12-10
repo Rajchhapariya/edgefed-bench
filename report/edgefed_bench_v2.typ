@@ -305,7 +305,7 @@ Li, S., Ngai, E., Ye, F., Ju, L., Zhang, T., & Voigt, T. (2022). Blades: A unifi
 
 McMahan, B., Moore, E., Ramage, D., Hampson, S., & Agüera y Arcas, B. (2017). Communication-efficient learning of deep networks from decentralized data. _AISTATS 2017_, 1273--1282.
 
-Pandu, R., Munirathnam, L., Muralidhar, M., Kumar Babu, D. R., Ilagure, Z., & Yogarayan, S. (2026). Quantization-aware federated learning for resource-constrained IoT intrusion detection: Accuracy, communication and robustness trade-offs. _Future Internet_, 18(11), 638. DOI 10.3390/fi18110638.
+Pandu, R., Munirathnam, L., Muralidhar, M., Raghunath Kumar Babu, D., Ilagure, Z., & Yogarayan, S. (2026). Quantization-aware federated learning for resource-constrained IoT intrusion detection: Accuracy, communication and robustness trade-offs. _Future Internet_, 18(11), 638. DOI 10.3390/fi18110638.
 
 Raasveldt, M., & Mühleisen, H. (2019). DuckDB: An embeddable analytical database. _SIGMOD 2019_, 1981--1984.
 
