@@ -18,7 +18,7 @@ Work on branch `fix/simulation-study-audit`, based on commit b1faba0, after a se
 | AUDIT_REPORT.md | Moved to `docs/AUDIT_2026-11-19.md`; it describes commit 293d825. |
 | CHANGES.md, results/ENVIRONMENT.md, docs/REPORT_NOTES.md | Local file paths removed. |
 | tests/ | `tests/test_fixes_2026_12.py` is new (atomic writes, default options keep hashes, stable shards); run counts in two tests updated. |
-| results/test_run.txt | Fresh test output: 64 tests, OK. The system temporary folder in it is written as `%TEMP%`. |
+| report/edgefed_bench_v2.pdf, results/test_run.txt | No longer kept in the repository. Build the PDF from the `.typ` source; run the tests with `python -m unittest discover tests`. |
 
 The work below was done on branch `fix/audit-bugs`, based on commit 293d825. The first two rounds were committed as c192e70, the third as 22c2f51 and the fourth as 4287c5a. The branch was merged into `main` through pull request #1 (merge commit 9c760d8). Later fixes went straight to `main`.
 

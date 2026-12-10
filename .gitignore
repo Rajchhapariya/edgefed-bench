@@ -29,3 +29,7 @@ env/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Built report and local test output (not kept in the repository)
+report/edgefed_bench_v2.pdf
+results/test_run.txt

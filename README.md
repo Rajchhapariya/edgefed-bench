@@ -2,7 +2,7 @@
 
 A simulation study in federated learning. It measures whether INT8 quantization of client updates weakens Byzantine-robust aggregation. All clients run in one process on one CPU; nothing is measured on phones or other devices. Client data is stored as Parquet shards and read through DuckDB.
 
-The report is [`report/edgefed_bench_v2.pdf`](report/edgefed_bench_v2.pdf). Every number in it and in Sections 2 and 3 below is generated from `results/results.duckdb`.
+The report source is [`report/edgefed_bench_v2.typ`](report/edgefed_bench_v2.typ); build the PDF with `typst compile report/edgefed_bench_v2.typ`. Every number in it and in Sections 2 and 3 below is generated from `results/results.duckdb`.
 
 ---
 
@@ -420,7 +420,7 @@ edgefed-bench/
 │   ├── extended_analysis.py      # Tables and figures for the extended study
 │   └── make_report_assets.py     # Figures, README tables, report data from the database
 ├── docs/                         # Report notes and related work
-├── results/                      # results.duckdb, figures, ENVIRONMENT.md, test_run.txt
+├── results/                      # results.duckdb, figures, ENVIRONMENT.md
 ├── report/                       # Typst report, generated tables and summary_metrics.json
 └── tests/                        # Unit and regression tests
 ```
