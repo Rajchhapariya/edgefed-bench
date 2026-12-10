@@ -2,7 +2,7 @@
 
 ## December 2026: simulation-study fixes
 
-Work on branch `fix/simulation-study-audit`, based on commit b1faba0, after a second audit of the whole project. The project is now described as a simulation study, not an edge benchmark: no code runs on or measures a device.
+Work on branch `fix/simulation-study-audit`, based on commit 8bc3565, after a second audit of the whole project. The project is now described as a simulation study, not an edge benchmark: no code runs on or measures a device.
 
 | File | Change |
 | :--- | :--- |
@@ -15,12 +15,12 @@ Work on branch `fix/simulation-study-audit`, based on commit b1faba0, after a se
 | experiments/stats.py | The exact permutation test builds all 2^n signed sums by doubling, so 20 seeds take well under a second. Results are identical to the old loop. |
 | experiments/extended_analysis.py, experiments/make_report_assets.py | The main test uses one Holm family over the 21 robust-aggregator settings; seeds 10 to 19 are also reported alone. New tables for the four new experiments. CIFAR-10 rows get p-values. Payload units are KiB and MiB, since the values are divided by 1,024. |
 | report/edgefed_bench_v2.typ, README.md | Rewritten as a simulation study with the new results: INT8 lowers coordinate median in 7 of 7 settings and trimmed mean in 3 of 7 after correction, all but one within 0.5 points, and Multi-Krum in none. |
-| AUDIT_REPORT.md | Moved to `docs/AUDIT_2026-11-19.md`; it describes commit 293d825. |
+| AUDIT_REPORT.md | Moved to `docs/AUDIT_2026-11-19.md`; it describes commit e516f09. |
 | CHANGES.md, results/ENVIRONMENT.md, docs/REPORT_NOTES.md | Local file paths removed. |
 | tests/ | `tests/test_fixes_2026_12.py` is new (atomic writes, default options keep hashes, stable shards); run counts in two tests updated. |
 | report/edgefed_bench_v2.pdf, results/test_run.txt | No longer kept in the repository. Build the PDF from the `.typ` source; run the tests with `python -m unittest discover tests`. |
 
-The work below was done on branch `fix/audit-bugs`, based on commit 293d825. The first two rounds were committed as c192e70, the third as 22c2f51 and the fourth as 4287c5a. The branch was merged into `main` through pull request #1 (merge commit 9c760d8). Later fixes went straight to `main`.
+The work below was done on branch `fix/audit-bugs`, based on commit e516f09. The first two rounds were committed as 0f4a9f4, the third as 556f60e and the fourth as c2914fb. The branch was merged into `main` through pull request #1 (merge commit 9cea81f). Later fixes went straight to `main`.
 
 ## After the merge
 
@@ -132,7 +132,7 @@ A copy of the database from before the rerun was kept in a temporary folder outs
 | results/ENVIRONMENT.md | Adds torchvision 0.29.1, the thread-count dependence of determinism and the measured grid and wrong-f wall-clock times. Removes the untested cross-platform claim. |
 | tests/test_simulation.py | The median test now expects no mitigation rate, where it used to expect the old always-100% value. |
 | tests/test_audit_fixes.py | New. Five regression tests for the hash, rebuild and momentum fixes. |
-| AUDIT_REPORT.md | New. Audit findings for commit 293d825. |
+| AUDIT_REPORT.md | New. Audit findings for commit e516f09. |
 
 ## Prose rewrite (wording only)
 
