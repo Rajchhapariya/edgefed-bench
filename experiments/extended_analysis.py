@@ -777,7 +777,7 @@ SECTIONS = [
      "seeds. Codec error is the L2 norm of an honest update's compression error (0 for Float32)."),
     ("table_strong", "3.9. ALIE and IPM at Their Published Strengths",
      "Final test accuracy, mean +- standard deviation over seeds 0 to 4. ALIE uses the z of Baruch et "
-     "al. (2019), IPM uses epsilon 0.1. Diff is INT8 minus Float32, paired by seed; p is the exact "
+     "al. (2019), arXiv version 1, IPM uses epsilon 0.1. Diff is INT8 minus Float32, paired by seed; p is the exact "
      "permutation p-value."),
     ("table_calibration", "3.10. Choosing ALIE and IPM Strengths",
      "FedAvg, Float32, seeds 0 to 4. The rule, fixed before these runs: for each attack and share, use "

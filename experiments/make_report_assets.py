@@ -457,6 +457,11 @@ def build_table_6_multikrum_dynamics(con: duckdb.DuckDBPyConnection) -> Tuple[st
     return "\n".join(md_lines), typst_table
 
 
+def _num(x: float, digits: int) -> float:
+    """A JSON number rounded the same way as every report number (see stats.fmt_fixed)."""
+    return float(fmt_fixed(x, digits))
+
+
 def extract_summary_metrics(con: duckdb.DuckDBPyConnection) -> Dict[str, Any]:
     """Key numbers for summary_metrics.json.
 
@@ -469,31 +474,31 @@ def extract_summary_metrics(con: duckdb.DuckDBPyConnection) -> Dict[str, Any]:
 
     clean_f32 = con.execute("SELECT AVG(final_accuracy) FROM runs WHERE experiment_type='grid' AND aggregator='FedAvg' AND attack='none' AND wire_precision='Float32'").fetchone()[0]
     clean_int8 = con.execute("SELECT AVG(final_accuracy) FROM runs WHERE experiment_type='grid' AND aggregator='FedAvg' AND attack='none' AND wire_precision='INT8'").fetchone()[0]
-    metrics["fedavg_clean_f32_acc"] = round(clean_f32, 2) if clean_f32 is not None else None
-    metrics["fedavg_clean_int8_acc"] = round(clean_int8, 2) if clean_int8 is not None else None
+    metrics["fedavg_clean_f32_acc"] = _num(clean_f32, 2) if clean_f32 is not None else None
+    metrics["fedavg_clean_int8_acc"] = _num(clean_int8, 2) if clean_int8 is not None else None
 
     fed_col = con.execute("SELECT AVG(final_accuracy) FROM runs WHERE experiment_type='grid' AND aggregator='FedAvg' AND attack='sign-flip' AND attacker_share=0.30 AND wire_precision='INT8'").fetchone()[0]
-    metrics["fedavg_collapsed_30_signflip_acc"] = round(fed_col, 2) if fed_col is not None else None
+    metrics["fedavg_collapsed_30_signflip_acc"] = _num(fed_col, 2) if fed_col is not None else None
 
     mk_30 = con.execute("SELECT AVG(final_accuracy), COALESCE(STDDEV(final_accuracy), 0.0) FROM runs WHERE experiment_type='grid' AND aggregator='Multi-Krum' AND attack='sign-flip' AND attacker_share=0.30 AND wire_precision='INT8'").fetchone()
-    metrics["multikrum_30_signflip_acc_mean"] = round(mk_30[0], 2) if mk_30 and mk_30[0] is not None else None
-    metrics["multikrum_30_signflip_acc_std"] = round(mk_30[1], 2) if mk_30 and mk_30[1] is not None else None
+    metrics["multikrum_30_signflip_acc_mean"] = _num(mk_30[0], 2) if mk_30 and mk_30[0] is not None else None
+    metrics["multikrum_30_signflip_acc_std"] = _num(mk_30[1], 2) if mk_30 and mk_30[1] is not None else None
 
     tm_30 = con.execute("SELECT AVG(final_accuracy), COALESCE(STDDEV(final_accuracy), 0.0) FROM runs WHERE experiment_type='grid' AND aggregator='Trimmed mean' AND attack='sign-flip' AND attacker_share=0.30 AND wire_precision='INT8'").fetchone()
-    metrics["trimmed_mean_30_signflip_acc_mean"] = round(tm_30[0], 2) if tm_30 and tm_30[0] is not None else None
-    metrics["trimmed_mean_30_signflip_acc_std"] = round(tm_30[1], 2) if tm_30 and tm_30[1] is not None else None
+    metrics["trimmed_mean_30_signflip_acc_mean"] = _num(tm_30[0], 2) if tm_30 and tm_30[0] is not None else None
+    metrics["trimmed_mean_30_signflip_acc_std"] = _num(tm_30[1], 2) if tm_30 and tm_30[1] is not None else None
 
     f32_bytes = con.execute("SELECT AVG(bytes_per_client_round) FROM runs WHERE experiment_type='grid' AND wire_precision='Float32'").fetchone()[0]
     int8_bytes = con.execute("SELECT AVG(bytes_per_client_round) FROM runs WHERE experiment_type='grid' AND wire_precision='INT8'").fetchone()[0]
     if f32_bytes and int8_bytes:
-        metrics["f32_kb_per_client_round"] = round(f32_bytes / 1024.0, 1)
-        metrics["int8_kb_per_client_round"] = round(int8_bytes / 1024.0, 1)
-        metrics["bandwidth_savings_pct"] = round((1.0 - (int8_bytes / f32_bytes)) * 100.0, 1)
+        metrics["f32_kb_per_client_round"] = _num(f32_bytes / 1024.0, 1)
+        metrics["int8_kb_per_client_round"] = _num(int8_bytes / 1024.0, 1)
+        metrics["bandwidth_savings_pct"] = _num((1.0 - (int8_bytes / f32_bytes)) * 100.0, 1)
 
     wf_2 = con.execute("SELECT AVG(final_accuracy) FROM runs WHERE experiment_type='wrong_f' AND aggregator='Multi-Krum' AND assumed_f=2").fetchone()[0]
     wf_6 = con.execute("SELECT AVG(final_accuracy) FROM runs WHERE experiment_type='wrong_f' AND aggregator='Multi-Krum' AND assumed_f=6").fetchone()[0]
-    metrics["wrong_f_mk_assumed_2"] = round(wf_2, 2) if wf_2 is not None else None
-    metrics["wrong_f_mk_assumed_6"] = round(wf_6, 2) if wf_6 is not None else None
+    metrics["wrong_f_mk_assumed_2"] = _num(wf_2, 2) if wf_2 is not None else None
+    metrics["wrong_f_mk_assumed_6"] = _num(wf_6, 2) if wf_6 is not None else None
 
     return metrics
 
@@ -556,6 +561,10 @@ def extract_prose_metrics(con: duckdb.DuckDBPyConnection) -> Dict[str, str]:
     sf = con.execute("SELECT attacker_share, AVG(attacker_rejection_rate) FROM runs WHERE experiment_type='grid' AND aggregator='Multi-Krum' AND attack='sign-flip' GROUP BY 1").fetchall()
     out["rej_sf_min"] = f"{fmt_fixed(min(v for _, v in sf) * 100, 1)}"
     out["rej_sf_max"] = f"{fmt_fixed(max(v for _, v in sf) * 100, 1)}"
+    # Runs whose model diverged to a non-finite test loss; they end near chance accuracy.
+    out["nonfinite_runs"] = str(one("SELECT count(*) FROM runs WHERE isnan(final_loss) OR isinf(final_loss)")[0])
+    out["nonfinite_robust_runs"] = str(one("SELECT count(*) FROM runs WHERE (isnan(final_loss) OR isinf(final_loss)) "
+                                          "AND aggregator <> 'FedAvg'")[0])
     return out
 
 

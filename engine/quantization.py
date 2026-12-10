@@ -59,6 +59,9 @@ class Int8Quantizer:
         arr = np.asarray(tensor, dtype=np.float32)
         q_max = (1 << (num_bits - 1)) - 1  # 127 for 8 bits
 
+        # Non-finite input is not rejected, so that stored runs in which FedAvg diverged
+        # (NaN or infinite updates) reproduce exactly. An all-NaN update becomes zeros; an
+        # update with an infinite value decodes to NaN. Robust aggregators never diverged.
         abs_max = float(np.max(np.abs(arr)))
         if abs_max == 0.0 or np.isnan(abs_max):
             return np.zeros_like(arr, dtype=np.int8), 1.0

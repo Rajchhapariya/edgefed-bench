@@ -112,7 +112,7 @@ class ByzantineAdversary:
     def alie(true_updates: List[np.ndarray], num_byzantine: int, z_scale: float = 1.0) -> np.ndarray:
         """ALIE update: per-coordinate mean - (z_scale * z) * std of all clients' updates.
 
-        z_scale = 1 is the attack as published. Larger values push the update further
+        z_scale = 1 uses z from alie_z (arXiv:1902.06156v1). Larger values push the update further
         from the honest mean; the calibration study uses them to find a strength that
         actually harms undefended averaging.
         """

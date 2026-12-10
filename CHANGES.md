@@ -26,6 +26,13 @@ Work on branch `fix/simulation-study-audit`, based on commit 8bc3565, after a se
 | experiments/extended_analysis.py, README.md | Multi-Krum rejection rates in the ALIE/IPM tables are given separately for Float32 and INT8. Before, one column averaged both precisions. |
 | engine/adversary.py | Docstrings now say that the ALIE z follows Algorithm 3 of arXiv:1902.06156v1 (the NeurIPS version uses (N - f - s) / (N - f), which gives a smaller z), and that ALIE and IPM use the updates of all N clients as the server receives them (after wire encoding in quantized runs). No change to behaviour. |
 | experiments/config.yaml | The analysis-plan comment lists the runs made after it was written and says it was committed together with their results. |
+| engine/aggregator.py | Trimmed mean trims exactly f values per side when given f. Before, it computed ceil((f / N) * N), which is f + 1 for some client counts (for example f = 7, N = 25). For N = 20, used in every stored run, k was already f, so no result changes. |
+| experiments/stats.py | The permutation test's tolerance for float rounding now scales with the size of the differences, so differences below 1e-9 are no longer all treated as ties. No stored result changes. |
+| experiments/make_report_assets.py | report/summary_metrics.json is rounded by the same function as the tables. Two new report numbers: runs whose test loss became non-finite (51, all FedAvg) and how many of them used a robust aggregator (0). |
+| engine/quantization.py, engine/compression.py | A comment explains that non-finite updates are not rejected, so that the stored FedAvg runs that diverged still reproduce exactly. |
+| experiments/run_grid.py | Gaussian attacks refuse 100 or more rounds, where the noise seed would repeat across seeds. No stored Gaussian run is longer than 50 rounds. |
+| engine/adversary.py, README.md | The ALIE text names the arXiv version 1 formula. |
+| tests/test_review_fixes.py | New tests for the changes above. |
 
 The work below was done on branch `fix/audit-bugs`, based on commit e516f09. The first two rounds were committed as 0f4a9f4, the third as 556f60e and the fourth as c2914fb. The branch was merged into `main` through pull request #1 (merge commit 9cea81f). Later fixes went straight to `main`.
 

@@ -27,7 +27,8 @@ def fmt_fixed(x: float, digits: int, sign: bool = False) -> str:
 
     The value is first rounded to 9 decimals, so float noise cannot decide a tie:
     a mean of 37.335 computed as 37.334999999999994 and one computed as 37.335000000000001
-    both print as 37.34. Every report number goes through this function.
+    both print as 37.34. Every fixed-decimal number in the report, the README results and
+    report/summary_metrics.json goes through this function.
     """
     x = float(x)
     if not math.isfinite(x):
@@ -85,7 +86,10 @@ def paired_comparison(a: Sequence[float], b: Sequence[float]) -> Dict[str, float
     sums = np.zeros(1)
     for v in np.abs(d):
         sums = np.concatenate((sums + v, sums - v))
-    hits = int(np.count_nonzero(np.abs(sums) >= observed - 1e-9))
+    # Sign patterns whose sum equals the observed one only up to float rounding count as hits.
+    # The tolerance scales with the data, so tiny differences are not all treated as ties.
+    tol = 1e-9 * float(np.abs(d).sum())
+    hits = int(np.count_nonzero(np.abs(sums) >= observed - tol))
     return {
         "n": n,
         "mean_diff": mean,

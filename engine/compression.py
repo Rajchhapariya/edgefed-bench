@@ -38,6 +38,9 @@ def payload_bytes(precision: str, num_elements: int) -> int:
 
 
 def _uniform_round_trip(x: np.ndarray, q_max: int) -> np.ndarray:
+    # Non-finite input is not rejected, so that stored runs in which FedAvg diverged
+    # (NaN or infinite updates) reproduce exactly. An all-NaN update becomes zeros; an
+    # update with an infinite value decodes to NaN. Robust aggregators never diverged.
     abs_max = float(np.max(np.abs(x)))
     if abs_max == 0.0 or np.isnan(abs_max):
         return np.zeros_like(x, dtype=np.float32)

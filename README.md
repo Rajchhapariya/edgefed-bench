@@ -169,7 +169,7 @@ Multi-Krum, 20% attackers, alpha 0.5, MLP. Mean L2 distances per round, averaged
 <p align="center"><img src="results/figures/fig3_mechanism_distances.png" alt="Distances between updates" width="70%" /></p>
 
 ### 3.9. ALIE and IPM at Their Published Strengths
-Final test accuracy, mean +- standard deviation over seeds 0 to 4. ALIE uses the z of Baruch et al. (2019), IPM uses epsilon 0.1. Diff is INT8 minus Float32, paired by seed; p is the exact permutation p-value.
+Final test accuracy, mean +- standard deviation over seeds 0 to 4. ALIE uses the z of Baruch et al. (2019), arXiv version 1, IPM uses epsilon 0.1. Diff is INT8 minus Float32, paired by seed; p is the exact permutation p-value.
 
 | Aggregator | Attack | Float32 | INT8 | Diff | p | Multi-Krum rejection % (Float32 / INT8) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

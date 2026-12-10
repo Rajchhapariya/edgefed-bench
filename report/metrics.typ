@@ -49,6 +49,8 @@
   rej_sf_min_run: "77.0",
   rej_sf_min: "95.8",
   rej_sf_max: "99.6",
+  nonfinite_runs: "51",
+  nonfinite_robust_runs: "0",
   grid_seeds: "20",
   grid_seed_range: "0 to 19",
   stat_n_tests: "28",

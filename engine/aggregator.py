@@ -99,9 +99,13 @@ class RobustAggregator:
         if beta is None:
             if num_byzantine is None:
                 raise ValueError("Either num_byzantine or beta must be specified for trimmed_mean.")
-            beta = float(num_byzantine) / float(num_clients)
-
-        k = int(np.ceil(beta * num_clients))
+            if num_byzantine < 0:
+                raise ValueError("num_byzantine must be non-negative.")
+            # Trim exactly f per side. Dividing by N and multiplying back can give f + 1
+            # in floating point (for example f = 7, N = 25).
+            k = int(num_byzantine)
+        else:
+            k = int(np.ceil(beta * num_clients))
 
         if 2 * k >= num_clients:
             raise ValueError(

@@ -269,6 +269,10 @@ def execute_single_run(
     seed = run_config["seed"]
     num_rounds = run_config["num_rounds"]
     num_clients = run_config["num_clients"]
+    if attack == "Gaussian" and num_rounds >= 100:
+        # The noise seed is seed * 10_000 + round * 100 + client, so from round 100 on it
+        # would repeat the noise of the next seed. No stored run reaches this case.
+        raise ValueError("Gaussian attacks support at most 99 rounds with the current noise seeding.")
     batch_size = run_config["batch_size"]
     lr = run_config["lr"]
     model_name = run_config.get("model", "mlp")
