@@ -20,7 +20,8 @@ Work on branch `fix/simulation-study-audit`, based on commit 8bc3565, after a se
 | tests/ | `tests/test_fixes_2026_12.py` is new (atomic writes, default options keep hashes, stable shards); run counts in two tests updated. |
 | report/edgefed_bench_v2.typ | Related work cites Pandu et al. (2026), the closest study found, with a comparison to our results, and Gorbunov et al. (2023), Rammal et al. (2023), Allouah et al. (2023) and Li et al. (2022). The introduction gives the upload cut as the generated percentage instead of "about a quarter". |
 | Docstrings and command-line help | "edge" is removed where it described the simulated clients. The project name EdgeFed-Bench and the repository address stay the same. |
-| report/edgefed_bench_v2.pdf, results/test_run.txt | No longer kept in the repository. Build the PDF from the `.typ` source; run the tests with `python -m unittest discover tests`. |
+| report/edgefed_bench_v2.pdf, results/test_run.txt | No longer kept in the repository. Run the tests with `python -m unittest discover tests`. |
+| report/edgefed_bench_v2.typ | Taken out of the repository while the text is reviewed. The tables, metrics and figures it uses (`report/tables.typ`, `report/metrics.typ`, `report/figures/`) stay. |
 
 The work below was done on branch `fix/audit-bugs`, based on commit e516f09. The first two rounds were committed as 0f4a9f4, the third as 556f60e and the fourth as c2914fb. The branch was merged into `main` through pull request #1 (merge commit 9cea81f). Later fixes went straight to `main`.
 

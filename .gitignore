@@ -30,6 +30,7 @@ env/
 .DS_Store
 Thumbs.db
 
-# Built report and local test output (not kept in the repository)
+# Report source, built report and local test output (not kept in the repository)
+report/edgefed_bench_v2.typ
 report/edgefed_bench_v2.pdf
 results/test_run.txt
