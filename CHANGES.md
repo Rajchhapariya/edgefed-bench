@@ -37,6 +37,7 @@ Work on branch `fix/simulation-study-audit`, based on commit 8bc3565, after a se
 | ROADMAP.md, docs/ | Removed. The roadmap and the November audit described an older state of the study (10 seeds, 3 CIFAR-10 seeds), the report notes describe a report that is not in the repository, and docs/RELATED_WORK.md repeated the reference list with one author name wrong. |
 | README.md | The reference list is replaced by the checked list used in the report: 24 works, with author names corrected (McMahan, Yin, Alistarh) and venue details added. |
 | tests/test_audit_fixes.py | The docstring no longer points to the removed audit file. |
+| experiments/make_report_assets.py, report/metrics.typ | The main-grid run count prints with a thousands separator (1,120), like the other run counts. |
 
 The work below was done on branch `fix/audit-bugs`, based on commit e516f09. The first two rounds were committed as 0f4a9f4, the third as 556f60e and the fourth as c2914fb. The branch was merged into `main` through pull request #1 (merge commit 9cea81f). Later fixes went straight to `main`.
 

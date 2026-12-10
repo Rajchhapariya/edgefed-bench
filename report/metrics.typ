@@ -1,6 +1,6 @@
 // Auto-generated from results/results.duckdb. Do not edit.
 #let m = (
-  grid_runs: "1120",
+  grid_runs: "1,120",
   wrong_f_runs: "160",
   total_runs: "1280",
   all_runs: "3,372",

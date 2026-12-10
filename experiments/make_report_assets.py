@@ -519,9 +519,10 @@ def extract_prose_metrics(con: duckdb.DuckDBPyConnection) -> Dict[str, str]:
                    f"WHERE experiment_type='wrong_f' AND aggregator='{agg}' AND assumed_f={f}")
 
     out: Dict[str, str] = {}
-    out["grid_runs"] = str(one("SELECT COUNT(*) FROM runs WHERE experiment_type='grid'")[0])
+    grid_n = one("SELECT COUNT(*) FROM runs WHERE experiment_type='grid'")[0]
+    out["grid_runs"] = f"{grid_n:,}"
     out["wrong_f_runs"] = str(one("SELECT COUNT(*) FROM runs WHERE experiment_type='wrong_f'")[0])
-    out["total_runs"] = str(int(out["grid_runs"]) + int(out["wrong_f_runs"]))
+    out["total_runs"] = str(grid_n + int(out["wrong_f_runs"]))
     n_all = one("SELECT COUNT(*) FROM runs")[0]
     out["all_runs"] = f"{n_all:,}"
     out["ext_runs"] = f"{n_all - int(out['total_runs']):,}"
