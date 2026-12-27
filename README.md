@@ -2,7 +2,7 @@
 
 A simulation study in federated learning. It measures whether INT8 quantization of client updates weakens Byzantine-robust aggregation. All clients run in one process on one CPU; nothing is measured on phones or other devices. Client data is stored as Parquet shards and read through DuckDB.
 
-The written report is under review and is not in the repository for now. Every number in Sections 2 and 3 below is generated from `results/results.duckdb`.
+Every number in Sections 2 and 3 below is generated from `results/results.duckdb`.
 
 ---
 
@@ -419,9 +419,7 @@ edgefed-bench/
 │   ├── stats.py                  # Paired CIs, exact permutation tests, Holm correction
 │   ├── extended_analysis.py      # Tables and figures for the extended study
 │   └── make_report_assets.py     # Figures, README tables, report data from the database
-├── docs/                         # Report notes and related work
 ├── results/                      # results.duckdb, figures, ENVIRONMENT.md
-├── report/                       # Typst report, generated tables and summary_metrics.json
 └── tests/                        # Unit and regression tests
 ```
 
@@ -468,11 +466,11 @@ For $N$ client updates $\{\mathbf{v}_1, \dots, \mathbf{v}_N\}$ and an assumed nu
 1. **Simulation only.** All clients run in one process on one CPU (Intel Core i7-13620H). Payload sizes are counted in bytes; transfer time, energy, network delay and packet loss are not measured or modelled.
 2. **Two small datasets, small models.** The main grid uses Fashion-MNIST and a 101,770-parameter MLP. Section 3.15 adds a 20,522-parameter CNN and Section 3.16 a 30,138-parameter CNN on CIFAR-10, both with fewer seeds. Larger networks or other datasets may behave differently.
 3. **Seeds.** The main grid, the wrong-f experiment, the clean runs at assumed f > 0 and weighted FedAvg use 20 seeds; the attacks at chosen strengths and CIFAR-10 use 10; most other extended experiments use 5, and the Fashion-MNIST CNN 3.
-4. **Timing of the analysis plan.** The plan in `experiments/config.yaml` was fixed on 2026-12-09, before seeds 10 to 19 and five extended experiments were run, but after seeds 0 to 9 had been seen. The equivalence margin was chosen after seeing seeds 0 to 4. Section 3.6 reports seeds 10 to 19 on their own for this reason.
+4. **Timing of the analysis plan.** The plan in `experiments/config.yaml` was fixed on 2026-12-09, before seeds 10 to 19 and five extended experiments were run, but after seeds 0 to 9 had been seen. The equivalence margin was chosen after seeing seeds 0 to 4. Section 2 reports seeds 10 to 19 on their own for this reason.
 5. **The server knows f.** Outside the wrong-f experiment, the aggregator is given the true number of attackers.
-6. **Omniscient strong attacks.** ALIE and IPM attackers see every client's true update in the round. Their stronger settings (Sections 3.10 and 3.11) were chosen against FedAvg only.
+6. **Omniscient strong attacks.** ALIE and IPM attackers see every client's update in the round, as the server receives it. Their stronger settings (Sections 3.10 and 3.11) were chosen against FedAvg only.
 7. **Hyperparameters.** Learning rate, momentum and batch size were fixed before this study. Section 3.18 checks them on a held-out validation split for clean FedAvg only, and Section 3.19 reruns the key scenarios at the best setting found there. They were not tuned for each aggregator and attack.
-8. **No error feedback, no differential privacy.** The INT4 and sign formats are used without error feedback, which the compression literature uses to recover accuracy. We add no clipping or privacy noise.
+8. **No error feedback, no differential privacy.** INT8, INT4 and sign all run without error feedback, which the compression literature uses to recover accuracy. We add no clipping or privacy noise.
 9. **`simulate.py` is a quick check.** It defaults to 5 rounds; its numbers are not the published results.
 
 ---
@@ -520,7 +518,7 @@ python experiments/run_grid.py --experiment everything --threads 2 --shard 0/8 -
 python experiments/merge_results.py results/results.duckdb shard_0.duckdb shard_1.duckdb shard_2.duckdb shard_3.duckdb shard_4.duckdb shard_5.duckdb shard_6.duckdb shard_7.duckdb
 ```
 
-Then record label skew and rebuild every table, figure and report number:
+Then record label skew and rebuild every table and figure in this README. The script also writes PDF figures and the same tables for Typst to `report/`; these are git-ignored:
 
 ```bash
 python experiments/partition_stats.py
@@ -554,7 +552,7 @@ con.close()
 
 ## 8. References
 
-The works cited in this README and in the report, checked against each paper and its publisher or arXiv listing.
+The works this study builds on, checked against each paper and its publisher or arXiv listing.
 
 1. **Blanchard, P., El Mhamdi, E. M., Guerraoui, R., & Stainer, J. (2017).** Machine learning with adversaries: Byzantine tolerant gradient descent. _Advances in Neural Information Processing Systems 30 (NIPS 2017)_.
 2. **McMahan, H. B., Moore, E., Ramage, D., Hampson, S., & Agüera y Arcas, B. (2017).** Communication-efficient learning of deep networks from decentralized data. _AISTATS 2017_, PMLR 54:1273–1282.
